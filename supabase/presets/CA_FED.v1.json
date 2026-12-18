@@ -1,0 +1,25 @@
+{
+  "code": "CA_FED",
+  "region_code": "CA",
+  "version": 1,
+  "source_url": "https://www.canada.ca/en/services/policing/emergencies/preparedness/get-prepared/emergency-kits/get-kit.html",
+  "checked_on": "2026-12-18",
+  "include": ["_home_common.json"],
+  "payload": {
+    "water_l_per_person_per_day": 4,
+    "food_days_min": 3,
+    "default_target_days": 3,
+    "checklist": [
+      { "preset_item_key": "water_purification_tablets", "label": "Water purification tablets", "kit_type": "HOME", "category": "WATER", "item_type": "CONSUMABLE", "store_type": "HARDWARE", "required_qty": 1 },
+      { "preset_item_key": "utensils_plates_cups", "label": "Basic utensils, plates and cups", "kit_type": "HOME", "category": "FOOD", "item_type": "DURABLE", "store_type": "GROCERY", "required_qty": 1 },
+      { "preset_item_key": "candles_matches", "label": "Candles with waterproof matches or a lighter", "kit_type": "HOME", "category": "POWER", "item_type": "CONSUMABLE", "store_type": "HARDWARE", "required_qty": 1 },
+      { "preset_item_key": "basic_tools", "label": "Gloves, hammer, screwdriver and pocket knife", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+      { "preset_item_key": "duct_tape_sheeting", "label": "Duct tape, scissors and plastic sheeting", "kit_type": "HOME", "category": "TOOLS", "item_type": "CONSUMABLE", "store_type": "HARDWARE", "required_qty": 1 },
+      { "preset_item_key": "hand_sanitizer", "label": "Hand sanitizer", "kit_type": "HOME", "category": "SANITATION", "item_type": "CONSUMABLE", "store_type": "PHARMACY", "required_qty": 1 },
+      { "preset_item_key": "toilet_paper", "label": "Toilet paper", "kit_type": "HOME", "category": "SANITATION", "item_type": "CONSUMABLE", "store_type": "GROCERY", "required_qty": 1 },
+      { "preset_item_key": "spare_keys", "label": "Spare car and house keys", "kit_type": "HOME", "category": "DOCUMENTS", "item_type": "DOCUMENT", "store_type": "OTHER", "required_qty": 1 },
+      { "preset_item_key": "printed_maps", "label": "Printed maps and directions", "kit_type": "HOME", "category": "DOCUMENTS", "item_type": "DOCUMENT", "store_type": "OTHER", "required_qty": 1 },
+      { "preset_item_key": "pen_paper", "label": "Pen and paper", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "OTHER", "required_qty": 1 }
+    ]
+  }
+}

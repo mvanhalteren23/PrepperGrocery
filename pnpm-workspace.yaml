@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Expo recommends hoisted installs when a React Native library misbehaves under pnpm's isolated layout.
+nodeLinker: hoisted

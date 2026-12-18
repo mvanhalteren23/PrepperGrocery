@@ -1,0 +1,19 @@
+[
+  { "preset_item_key": "manual_can_opener", "label": "Manual can opener", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "flashlight", "label": "Wind-up or battery flashlight", "kit_type": "HOME", "category": "POWER", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "radio", "label": "Wind-up or battery radio", "kit_type": "HOME", "category": "COMMS", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "extra_batteries", "label": "Extra batteries (pack)", "kit_type": "HOME", "category": "POWER", "item_type": "CONSUMABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "phone_charger_power_bank", "label": "Phone charger and power bank", "kit_type": "HOME", "category": "POWER", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "first_aid_kit", "label": "First aid kit", "kit_type": "HOME", "category": "MEDICAL", "item_type": "DURABLE", "store_type": "PHARMACY", "required_qty": 1 },
+  { "preset_item_key": "medications", "label": "Prescription medications and medical supplies", "kit_type": "HOME", "category": "MEDICAL", "item_type": "CONSUMABLE", "store_type": "PHARMACY", "required_qty": 1 },
+  { "preset_item_key": "whistle", "label": "Whistle", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1 },
+  { "preset_item_key": "masks", "label": "Dust or N95 masks", "kit_type": "HOME", "category": "MEDICAL", "item_type": "CONSUMABLE", "store_type": "PHARMACY", "required_qty": 1, "per_person": true },
+  { "preset_item_key": "cash_small_bills", "label": "Cash in small bills", "kit_type": "HOME", "category": "DOCUMENTS", "item_type": "DOCUMENT", "store_type": "OTHER", "required_qty": 1 },
+  { "preset_item_key": "emergency_plan_copy", "label": "Printed copy of the emergency plan and contacts", "kit_type": "HOME", "category": "DOCUMENTS", "item_type": "DOCUMENT", "store_type": "OTHER", "required_qty": 1 },
+  { "preset_item_key": "important_documents_copies", "label": "Copies of ID and insurance papers", "kit_type": "HOME", "category": "DOCUMENTS", "item_type": "DOCUMENT", "store_type": "OTHER", "required_qty": 1 },
+  { "preset_item_key": "garbage_bags", "label": "Garbage bags", "kit_type": "HOME", "category": "SANITATION", "item_type": "CONSUMABLE", "store_type": "GROCERY", "required_qty": 1 },
+  { "preset_item_key": "moist_towelettes", "label": "Moist towelettes or wet wipes", "kit_type": "HOME", "category": "SANITATION", "item_type": "CONSUMABLE", "store_type": "GROCERY", "required_qty": 1 },
+  { "preset_item_key": "toiletries", "label": "Personal toiletries (and spare glasses or contacts)", "kit_type": "HOME", "category": "SANITATION", "item_type": "CONSUMABLE", "store_type": "PHARMACY", "required_qty": 1 },
+  { "preset_item_key": "seasonal_clothing_footwear", "label": "Seasonal clothing and sturdy footwear", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "OTHER", "required_qty": 1, "per_person": true },
+  { "preset_item_key": "emergency_blanket", "label": "Emergency or warm blanket", "kit_type": "HOME", "category": "TOOLS", "item_type": "DURABLE", "store_type": "HARDWARE", "required_qty": 1, "per_person": true }
+]

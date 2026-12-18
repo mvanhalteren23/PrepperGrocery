@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+# Expo
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+# OS
+.DS_Store
