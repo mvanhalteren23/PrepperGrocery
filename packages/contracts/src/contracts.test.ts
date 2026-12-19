@@ -154,3 +154,15 @@ describe("normalizeItemName", () => {
     expect(normalizeItemName("BLACK BEANS")).toBe(normalizeItemName("black beans"));
   });
 });
+
+describe("entities", () => {
+  it("Lot requires a date exactly when date_type is not NONE", async () => {
+    const { Lot } = await import("./entities");
+    const base = { id: U(30), catalog_item_id: U(31), zone_id: U(32), opened_at: null, qty_packages: 2, created_at: "2026-12-18T00:00:00Z" };
+    expect(Lot.safeParse({ ...base, date_value: "2027-01-01", date_type: "BEST_BEFORE" }).success).toBe(true);
+    expect(Lot.safeParse({ ...base, date_value: null, date_type: "NONE" }).success).toBe(true);
+    expect(Lot.safeParse({ ...base, date_value: null, date_type: "EXPIRY" }).success).toBe(false);
+    expect(Lot.safeParse({ ...base, date_value: "2027-01-01", date_type: "NONE" }).success).toBe(false);
+    expect(Lot.safeParse({ ...base, date_value: null, date_type: "NONE", qty_packages: -1 }).success).toBe(false);
+  });
+});
