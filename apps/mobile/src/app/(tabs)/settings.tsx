@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ScrollView } from "react-native";
 import { Body, Button, ErrorText, Screen, Title } from "@/components/ui";
 import { signOut } from "@/lib/auth";
+import { useDataError, useSyncStatus } from "@/lib/data/DataProvider";
 import { deviceId, localSchemaVersion } from "@/lib/localDb";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +12,8 @@ export default function SettingsScreen() {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { status, syncNow } = useSyncStatus();
+  const dataError = useDataError();
 
   async function createInvite() {
     if (!household) return;
@@ -38,6 +41,25 @@ export default function SettingsScreen() {
           <Body muted>Only the household owner can create invite codes.</Body>
         )}
         <ErrorText message={error} />
+
+        <Title>Sync</Title>
+        <ErrorText message={dataError} />
+        {status ? (
+          <>
+            <Body>
+              {status.state === "syncing" ? "Syncing…" : status.state === "error" ? "Offline or sync failed — will retry" : "Up to date"}
+            </Body>
+            <Body muted>
+              {status.pending} change{status.pending === 1 ? "" : "s"} waiting to upload
+              {status.lastSyncedAt ? ` · last synced ${new Date(status.lastSyncedAt).toLocaleTimeString()}` : ""}
+            </Body>
+            {status.rejected > 0 ? <ErrorText message={`${status.rejected} change(s) were refused by the server.`} /> : null}
+            {status.lastError && status.state === "error" ? <Body muted>{status.lastError}</Body> : null}
+            <Button label="Sync now" variant="secondary" onPress={syncNow} busy={status.state === "syncing"} />
+          </>
+        ) : (
+          <Body muted>Opening local data…</Body>
+        )}
 
         <Body muted>
           Device {deviceId()} · local schema v{localSchemaVersion()}

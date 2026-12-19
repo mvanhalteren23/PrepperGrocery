@@ -9,8 +9,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HlcClock } from "@pantry/core";
 import { SyncEngine, isVisible } from "./engine";
 import { MemoryStore } from "./memoryStore";
+import { nodeSqliteDriver } from "./nodeSqlite";
+import { SqliteStore } from "./sqliteStore";
 import { makeHousehold, makePool, pgTransport } from "./pgHarness";
-import type { LocalRow } from "./types";
+import type { LocalRow, LocalStore } from "./types";
+
+type StoreFactory = () => Promise<LocalStore>;
+const STORES: [string, StoreFactory, number][] = [
+  ["MemoryStore", async () => new MemoryStore(), 60],
+  ["SqliteStore", async () => SqliteStore.open(nodeSqliteDriver()), 25],
+];
 
 const URL = process.env.DATABASE_URL;
 const pool = URL ? makePool(URL) : null;
@@ -26,13 +34,13 @@ class VirtualTime {
   }
 }
 
-async function makeDevices() {
+async function makeDevices(makeStore: StoreFactory) {
   const { household, owner, editor } = await makeHousehold(pool!);
   const time = new VirtualTime();
-  const mk = (userId: string, deviceId: string) => {
+  const mk = async (userId: string, deviceId: string) => {
     const transport = pgTransport(pool!, userId);
     const engine = new SyncEngine({
-      store: new MemoryStore(),
+      store: await makeStore(),
       transport,
       clock: new HlcClock({ deviceId, now: () => time.ms }),
       householdId: household,
@@ -41,7 +49,7 @@ async function makeDevices() {
     });
     return { engine, transport };
   };
-  return { household, time, matt: mk(owner, "matt-pixel"), naomi: mk(editor, "naomi-phone") };
+  return { household, time, matt: await mk(owner, "matt-pixel"), naomi: await mk(editor, "naomi-phone") };
 }
 
 const PROJECT: Record<string, string[]> = {
@@ -92,14 +100,14 @@ async function mainListId(engine: SyncEngine) {
   return lists.find((l) => l.values.kind === "MAIN")!.id;
 }
 
-describe.skipIf(!URL)("two devices converge (against Postgres)", () => {
+describe.skipIf(!URL).each(STORES)("two devices converge against Postgres — %s", (_store, makeStore, randomRuns) => {
   beforeAll(async () => {
     await pool!.query("select 1");
   });
 
   it("the spec's scenarios converge in both reconnect orders", async () => {
     for (const order of ["matt-first", "naomi-first"] as const) {
-      const { household, time, matt, naomi } = await makeDevices();
+      const { household, time, matt, naomi } = await makeDevices(makeStore);
       await settle(matt.engine, naomi.engine);
       const list = await mainListId(matt.engine);
 
@@ -150,7 +158,7 @@ describe.skipIf(!URL)("two devices converge (against Postgres)", () => {
   }, 60_000);
 
   it("a write made offline survives a pull that happens before it is pushed", async () => {
-    const { time, matt, naomi } = await makeDevices();
+    const { time, matt, naomi } = await makeDevices(makeStore);
     await settle(matt.engine, naomi.engine);
     const zone = randomUUID();
     await matt.engine.create("storage_zones", zone, { name: "Pantry", tier: "DAILY_PANTRY" });
@@ -169,7 +177,7 @@ describe.skipIf(!URL)("two devices converge (against Postgres)", () => {
   }, 30_000);
 
   it("a rejected op is dropped locally and reported", async () => {
-    const { time, matt } = await makeDevices();
+    const { time, matt } = await makeDevices(makeStore);
     await settle(matt.engine);
     time.advance();
     // Server-owned field: the server refuses; the local copy must not keep the bad value.
@@ -205,7 +213,7 @@ describe.skipIf(!URL)("two devices converge (against Postgres)", () => {
 
     await fc.assert(
       fc.asyncProperty(fc.array(action, { minLength: 5, maxLength: 30 }), async (actions) => {
-        const { household, time, matt, naomi } = await makeDevices();
+        const { household, time, matt, naomi } = await makeDevices(makeStore);
         const devs = [matt.engine, naomi.engine];
         await settle(...devs);
         const list = await mainListId(matt.engine);
@@ -269,7 +277,7 @@ describe.skipIf(!URL)("two devices converge (against Postgres)", () => {
         // Parity: the TypeScript rule and the SQL rule give the same quantity for every lot.
         for (const lot of lots) expect((await matt.engine.lotQuantity(lot)).qty).toBe(s.qty![lot]);
       }),
-      { numRuns: 60 },
+      { numRuns: randomRuns },
     );
   }, 300_000);
 });

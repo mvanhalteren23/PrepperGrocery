@@ -40,6 +40,8 @@ export interface SyncEngineOptions {
   householdId: string;
   userId: string;
   newId: () => string;
+  /** Called with the tables that changed, after local writes and after a pull applies changes. */
+  onChange?: (tables: ReadonlySet<string>) => void;
 }
 
 export interface SyncResult {
@@ -126,6 +128,7 @@ export class SyncEngine {
       await this.o.store.addEvent(full);
       await this.o.store.enqueue({ op: "event", client_op_id, household_id: this.o.householdId, event: full });
     });
+    this.o.onChange?.(new Set(["inventory_events"]));
     return full;
   }
 
@@ -136,6 +139,7 @@ export class SyncEngine {
       await this.o.store.putRow(table, applyLocal(current, rowOp));
       await this.o.store.enqueue(op);
     });
+    this.o.onChange?.(new Set([table]));
   }
 
   // ------------------------------------------------------------------ reads
@@ -198,6 +202,14 @@ export class SyncEngine {
       });
       pushed += res.accepted.length + res.duplicates.length;
       rejectedCount += res.rejected.length;
+      if (res.rejected.length) {
+        const tables = new Set<string>();
+        for (const r of res.rejected) {
+          const op = byId.get(r.client_op_id);
+          if (op) tables.add(op.op === "event" ? "inventory_events" : op.table);
+        }
+        this.o.onChange?.(tables);
+      }
       const handled = res.accepted.length + res.duplicates.length + res.rejected.length;
       if (handled === 0) throw new Error("Server handled none of the pushed ops");
     }
@@ -224,8 +236,10 @@ export class SyncEngine {
   async pull(): Promise<number> {
     let cursor = Number((await this.o.store.getMeta(CURSOR_KEY)) ?? "0");
     let count = 0;
+    const touched = new Set<string>();
     for (;;) {
       const page = await this.o.transport.pull(cursor, BATCH);
+      for (const c of page.changes) touched.add(c.table);
       await this.o.store.transaction(async () => {
         const pending = await this.o.store.peekOps(Number.MAX_SAFE_INTEGER);
         for (const change of page.changes) await this.applyServerChange(change.table, change.row, pending);
@@ -235,6 +249,7 @@ export class SyncEngine {
       cursor = page.next_seq;
       if (!page.has_more) break;
     }
+    if (touched.size) this.o.onChange?.(touched);
     return count;
   }
 

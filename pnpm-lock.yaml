@@ -32,6 +32,9 @@ importers:
       '@pantry/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@pantry/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@supabase/supabase-js':
         specifier: ^2.120.1
         version: 2.120.1
