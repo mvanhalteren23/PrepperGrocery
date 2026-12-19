@@ -5,3 +5,5 @@ export * from "./sync";
 export * from "./grocery";
 export * from "./vision";
 export * from "./presets";
+export * from "./entities";
+export * from "./repository";
