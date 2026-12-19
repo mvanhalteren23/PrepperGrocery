@@ -53,3 +53,6 @@ for t in "$HERE"/*_test.sql; do
   echo "-- $(basename "$t")"
   "${PSQL[@]}" -o /dev/null -f "$t" 2>&1 | sed -e 's/^psql:[^:]*:[0-9]*: NOTICE:  /   /' -e 's/^NOTICE:  /   /'
 done
+
+echo "== Two-device convergence (packages/sync, against this database)"
+DATABASE_URL="$DATABASE_URL" pnpm --dir "$ROOT" --filter @pantry/sync exec vitest run --reporter=dot 2>&1 | tail -8

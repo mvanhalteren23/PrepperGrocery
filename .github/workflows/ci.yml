@@ -28,7 +28,7 @@ jobs:
         run: node scripts/gen-presets.mjs --check
 
   database:
-    name: Migrations + RLS checks (Postgres 16)
+    name: Migrations, RLS, sync + convergence (Postgres 16)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -41,7 +41,13 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Apply migrations and run checks
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply migrations, run SQL checks and two-device convergence tests
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: bash supabase/tests/run.sh

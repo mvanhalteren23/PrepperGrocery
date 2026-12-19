@@ -14,6 +14,13 @@ Format:
 
 ---
 
+## 2026-12-19 — Device sync engine lives in packages/sync
+- Decision: The outbox, push/pull loop and pulled-row merge are a platform-neutral package (`packages/sync`) with storage (`LocalStore`) and network (`SyncTransport`) plugged in. The phone supplies SQLite + Supabase; tests supply `MemoryStore` + the real Postgres functions. Lane B's in-memory repository (#10) can use `SyncEngine` + `MemoryStore` with no transport, so both data layers share one implementation of the merge rules.
+- Each local row keeps the last server copy (`base`), so a rejected edit falls back to the server's version instead of losing the row.
+- Why: The convergence test (#9) can run the exact device code against the exact server code; less duplicated logic between the two data layers.
+- Spec sections affected: 2.2, 8, 10.2 (adds `packages/sync` to the layout; Lane A owns it)
+- Decided by: Claude (Lane A), for review
+
 ## 2026-12-19 — Sync server (sync_push / sync_pull)
 - Decision:
   - **Byte-order HLC comparison everywhere in SQL** (`COLLATE "C"`), because Supabase databases use a language collation that orders text differently from the phone. The test database uses an English ICU collation to prove it.

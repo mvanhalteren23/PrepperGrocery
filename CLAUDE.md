@@ -25,6 +25,7 @@ A household grocery + pantry + emergency-supplies app. Android only for v1, buil
 /apps/mobile          Expo app                         (Lane B)
 /packages/core        Domain logic                     (sync/quantity/merge/FIFO: Lane A; readiness/pacing: Lane B)
 /packages/contracts   Zod schemas                      (shared — PR reviewed by both)
+/packages/sync        Device sync engine (outbox, push/pull, merge) (Lane A)
 /supabase/migrations  SQL migrations                   (Lane A only)
 /supabase/functions   Edge Functions                   (Lane A)
 /docs/SPEC.md         Spec
