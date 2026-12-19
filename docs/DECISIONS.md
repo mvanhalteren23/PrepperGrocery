@@ -14,6 +14,19 @@ Format:
 
 ---
 
+## 2026-12-19 — Sync server (sync_push / sync_pull)
+- Decision:
+  - **Byte-order HLC comparison everywhere in SQL** (`COLLATE "C"`), because Supabase databases use a language collation that orders text differently from the phone. The test database uses an English ICU collation to prove it.
+  - **Per-household lock:** `sync_push` holds an exclusive per-household advisory lock for its transaction and `sync_pull` waits on it, so a pull can never skip a row whose `server_seq` was assigned earlier but committed later. The app must write only through `sync_push`; direct table writes stay RLS-protected but are outside this guarantee.
+  - **Field HLCs** are stored per row in `field_hlc` (jsonb) plus `deleted_hlc`; `deleted_at` is derived from them (SPEC 2.4).
+  - **Server-owned columns** a client can never write: ids, household, sync bookkeeping, `cached_qty_packages`, `merged_into_id`, `normalized_name` (computed by trigger), `checked_by`/`checked_at` (set from the signed-in user when `is_checked` changes), `acted_by`.
+  - **Grocery merge** runs in `sync_push` after each batch, keeps the earliest row by creation HLC, and writes the merged quantity and reasons onto the keeper without changing its field HLCs (a later edit to the keeper still wins normally).
+  - **Clamping** applies only to the final quantity, same as `packages/core`: after an over-consumption, a stock-take (`SET`) resets the lot.
+  - **Idempotency** for every op type is tracked in `applied_ops`; a rejected op in a batch does not block the rest.
+- Why: Deterministic convergence between phones and server; no reliance on server clocks or database locale.
+- Spec sections affected: 2.2, 2.3, 2.4, 5
+- Decided by: Claude (Lane A), for review
+
 ## 2026-12-18 — Phase 0 foundation choices
 - Decision:
   - **Session storage:** Supabase session persisted with `expo-sqlite/localStorage`, following Expo's current Supabase guide, instead of `expo-secure-store` (SPEC 2.1). Revisit if we store anything more sensitive than the session.
