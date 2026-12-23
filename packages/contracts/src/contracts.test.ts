@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  EmergencyProfile,
   HlcString,
   InventoryEvent,
   PatchFieldOp,
@@ -164,5 +165,19 @@ describe("entities", () => {
     expect(Lot.safeParse({ ...base, date_value: null, date_type: "EXPIRY" }).success).toBe(false);
     expect(Lot.safeParse({ ...base, date_value: "2027-01-01", date_type: "NONE" }).success).toBe(false);
     expect(Lot.safeParse({ ...base, date_value: null, date_type: "NONE", qty_packages: -1 }).success).toBe(false);
+  });
+});
+
+describe("Emergency entities (SPEC 3.4)", () => {
+  const profile = {
+    region_code: "CA-BC", target_days: 7, build_pace: "DRIP", drip_items_on_list: 2, target_completion_date: null, budget_per_bundle_cents: null,
+    adults: 2, children: 1, infants: 0, pet_weights_kg: [20], heat_multiplier: 1, daily_kcal_target: null, include_daily_pantry: false, paused: false,
+    onboarded_on: null, bundle_interval_days: 7, last_bundle_on: null,
+  };
+  it("accepts a new household's profile", () => expect(EmergencyProfile.parse(profile)).toEqual(profile));
+  it("matches the database limits", () => {
+    for (const bad of [{ target_days: 0 }, { drip_items_on_list: 11 }, { heat_multiplier: 1.5 }, { bundle_interval_days: 10 }, { pet_weights_kg: [0] }]) {
+      expect(EmergencyProfile.safeParse({ ...profile, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
   });
 });

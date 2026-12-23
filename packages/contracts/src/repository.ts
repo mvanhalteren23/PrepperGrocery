@@ -58,7 +58,7 @@ export interface NewGroceryItem {
 }
 
 export type GroceryItemPatch = Partial<
-  Pick<GroceryItemView, "name" | "target_qty" | "unit" | "is_checked" | "store_type" | "aisle" | "snoozed_until" | "catalog_item_id">
+  Pick<GroceryItemView, "name" | "target_qty" | "unit" | "is_checked" | "store_type" | "aisle" | "snoozed_until" | "catalog_item_id" | "source_note">
 >;
 
 export interface AddGroceryResult {
@@ -75,7 +75,7 @@ export interface ConsumeResult {
 }
 
 /** Which kind of data changed, so screens can refresh only what they show. */
-export type ChangeTopic = "zones" | "catalog" | "lots" | "grocery" | "staples" | "stores";
+export type ChangeTopic = "zones" | "catalog" | "lots" | "grocery" | "staples" | "stores" | "emergency" | "notifications";
 
 export interface PantryRepository {
   // ----- reads
