@@ -14,6 +14,13 @@ Format:
 
 ---
 
+## 2026-12-23 — One builder
+- Decision: Naomi is no longer a second builder. Matt's Claude builds both areas (data & backend, app & experience). Area labels stay on issues for tidiness; the two-builder review step is replaced by: CI green, a self-review against SPEC and CLAUDE.md, and Matt reviewing whenever he wants. PRs that need his decision (costs, accounts, product choices) wait for him.
+- Also resolves the spec conflict on who builds readiness and pacing (SPEC 9 vs 10): the one builder does.
+- Why: Simpler and faster for a household app.
+- Spec sections affected: 10 (two-builder plan no longer applies)
+- Decided by: Matt
+
 ## 2026-12-19 — Phone data layer
 - Decision:
   - **Repository:** `EngineRepository` (packages/sync) implements the contracts `PantryRepository` on top of `SyncEngine`. The app uses it with `SqliteStore` + Supabase; Lane B's in-memory repository (#10) is the same class with `MemoryStore` + `offlineTransport()`, so behaviour is identical.

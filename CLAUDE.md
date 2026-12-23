@@ -1,6 +1,6 @@
 # CLAUDE.md — Pantry, Fridge & Emergency Supplies App
 
-Shared instructions for every Claude Code session working in this repo. Two people build this app, each with their own Claude Code account. Read this file fully before doing anything.
+Instructions for every Claude Code session working in this repo. One builder (Matt's Claude) builds the whole app; Matt reviews and can step in at any time. Read this file fully before doing anything.
 
 ## Read first, every session
 1. `docs/SPEC.md` — the full technical design (v1.3). It is the source of truth.
@@ -22,27 +22,25 @@ A household grocery + pantry + emergency-supplies app. Android only for v1, buil
 
 ## Repository layout
 ```text
-/apps/mobile          Expo app                         (Lane B)
-/packages/core        Domain logic                     (sync/quantity/merge/FIFO: Lane A; readiness/pacing: Lane B)
-/packages/contracts   Zod schemas                      (shared — PR reviewed by both)
-/packages/sync        Device sync engine (outbox, push/pull, merge) (Lane A)
-/supabase/migrations  SQL migrations                   (Lane A only)
-/supabase/functions   Edge Functions                   (Lane A)
+/apps/mobile          Expo app (screens, phone-only glue)
+/packages/core        Domain logic (pure, tested)
+/packages/contracts   Zod schemas shared by app, server and MCP
+/packages/sync        Device sync engine (outbox, push/pull, merge, repository)
+/supabase/migrations  SQL migrations
+/supabase/functions   Edge Functions
 /docs/SPEC.md         Spec
 /docs/DECISIONS.md    Decision log
 /docs/KICKOFF.md      Phase 0 instructions
 ```
 
-## Lanes
-- **Lane A — data & backend:** migrations, RLS, sync RPCs, local DB + outbox, quantity/merge/FIFO logic, Edge Functions, vision pipeline, MCP.
-- **Lane B — app & experience:** screens, camera/scanner UI, review sheet, notifications, readiness + pacing logic, onboarding, PDF export.
-- Stay inside your lane's folders. If you need something from the other lane, open a GitHub issue instead of editing their files.
+## Areas
+Work is still labelled by area on GitHub (`lane-a` = data & backend, `lane-b` = app & experience) to keep issues tidy, but one builder owns both. Keep logic out of screens: anything that can be tested without a phone goes in `packages/core` or `packages/sync`.
 
 ## Hard rules
 1. **Quantities change only through events** (`ADD`, `CONSUME`, `ADJUST`, `SET`, `TRANSFER`, `EXPIRE`). Never write `cached_qty_packages` directly; it is derived (SPEC 2.3).
 2. **Conflict decisions use HLC timestamps from the device**, never server time (SPEC 2.2, 2.4).
 3. **"Not seen" is never "consumed"** in vision output (SPEC 3.1.2).
-4. **Contracts and migrations change only in their own small pull request.** Only Lane A writes migrations. Never edit an existing migration; add a new one.
+4. **Contracts and migrations change only in their own small pull request.** Never edit an existing migration; add a new one.
 5. **Personal accounts only.** Personal GitHub (`mvanhalteren23`), personal Supabase org, personal Expo account. Never use Head Above Digital / business accounts, keys or orgs.
 6. **No secrets in git.** Use `.env` (gitignored) with a committed `.env.example`. Model API keys live only in Supabase Edge Function secrets, never in the app bundle.
 7. **Ask before anything that costs money or creates cloud resources** (new Supabase project, paid plan, Google Cloud OAuth clients, Play Console, API keys). Give the person exact steps and wait.
@@ -51,7 +49,7 @@ A household grocery + pantry + emergency-supplies app. Android only for v1, buil
 ## Working style
 - One branch per issue: `a/<short-name>` or `b/<short-name>`. Keep branches short-lived (1–2 days). Rebase on `main` before opening a PR.
 - Every PR: link the issue, summarize the change, list how you tested it, and update `docs/DECISIONS.md` if anything deviates from the spec.
-- The other builder's Claude Code session reviews the PR against `docs/SPEC.md` and this file before the human approves.
+- Before merging, re-read the PR against `docs/SPEC.md` and this file, and wait for CI to pass. Matt can review any PR; merge without waiting only when CI is green and nothing in it needs his decision (costs, accounts, product choices).
 - Before every commit run: `pnpm typecheck && pnpm lint && pnpm test`.
 - `packages/core` logic needs unit tests, and sync/merge logic needs property tests (random event orders must produce identical results).
 - Prefer cross-platform Expo APIs over Android-only shortcuts so iPhone support stays cheap later.
