@@ -14,6 +14,24 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 2 readiness and pacing engine
+- Decision (numbers the spec leaves open):
+  - **Calories per day** when no household target is set: adult 2,000, child 1,400, infant 800.
+  - **Calories when an item has none:** a suggested food's typical label value, else canned 300, dry goods 1,500, drinks 200 per package. These items are flagged "estimated".
+  - **Water with an unknown package size counts as zero** and is flagged. The size is read from the item or from its name ("24 x 500 mL"). Readiness is never guessed upwards, and day counts round down.
+  - **Best-before grace:** canned 365 days, dry goods, water and batteries 180, drinks 90, medical and fresh food none. Expiry dates have no grace.
+  - **Shelf-stable** means canned, dry goods or drinks, or anything with its own shelf life of 90+ days.
+  - **Rotation window:** 60 days for food and drinks, 30 for everything else. One replacement row per item covers all its due lots; taking it off the list isn't overridden.
+  - **DRIP steps:** water and food come one day at a time (at most 6 packages of one food), so they fit an ordinary shop. Food rotates through eight no-cook suggestions.
+  - **OVER_TIME:** re-planned from current gaps each time, even spending up to the finish date (default 12 weeks), or filled to a budget. If both are set, the budget decides. Prices are rough built-in figures used only for ordering and splitting.
+  - **Consumables** count for the checklist only in Emergency kit zones (SPEC 3.4.3); one pack never satisfies two kits.
+  - **Extra checklist items** appear for households with infants or pets.
+  - **Readiness drift** alerts only after the target was reached once, so a household still building its kit isn't alerted daily. Changing your own settings doesn't alert.
+  - Presets are bundled into the app from the same JSON as the server seed; CI checks both.
+- Fixed on the way: reminder states could not sync (missing `deleted_at`), and adding something that was snoozed merged into the hidden row.
+- Spec sections affected: 3.3.2, 3.3.3, 3.4
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-23 — Phase 2 emergency schema
 - Decision:
   - `emergency_profiles` gains `onboarded_on` (the server creates a default profile with every household, so a row alone doesn't mean the setup questions were answered), `bundle_interval_days` (7 or 14) and `last_bundle_on` (shared, so two phones never add the same bundle twice).
