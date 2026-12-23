@@ -14,6 +14,24 @@ Format:
 
 ---
 
+## 2026-12-19 — Phone data layer
+- Decision:
+  - **Repository:** `EngineRepository` (packages/sync) implements the contracts `PantryRepository` on top of `SyncEngine`. The app uses it with `SqliteStore` + Supabase; Lane B's in-memory repository (#10) is the same class with `MemoryStore` + `offlineTransport()`, so behaviour is identical.
+  - **Local schema:** synced rows live in one generic `sync_rows` table (JSON values + HLC bookkeeping) plus `sync_events`, `pending_ops`, `rejected_ops`, `sync_meta`, instead of one local table per server table. Screens never query SQLite directly, so this keeps the local schema stable as server tables change. Revisit if a screen needs indexed queries the repository can't serve.
+  - **One local database per household** (`sync-<household>.db`), so a different sign-in never mixes data.
+  - **Realtime nudge (#8):** the device that just pushed sends a data-free `changed` broadcast on channel `household:<id>`; other devices pull. Done from the client because Supabase's DB-side `realtime.send()` isn't available in the plain-Postgres test setup. The channel is public by name (no data in it); private channels with Realtime authorization can come later.
+  - Adding an item already on the device's list raises its quantity locally instead of creating a duplicate; the server's merge (SPEC 2.4) still handles adds made on two phones offline.
+- Why: Same code path in tests and on the phone; the convergence tests run against both MemoryStore and SqliteStore.
+- Spec sections affected: 2.1, 2.2, 10.3
+- Decided by: Claude (Lane A), for review
+
+## 2026-12-19 — Device sync engine lives in packages/sync
+- Decision: The outbox, push/pull loop and pulled-row merge are a platform-neutral package (`packages/sync`) with storage (`LocalStore`) and network (`SyncTransport`) plugged in. The phone supplies SQLite + Supabase; tests supply `MemoryStore` + the real Postgres functions. Lane B's in-memory repository (#10) can use `SyncEngine` + `MemoryStore` with no transport, so both data layers share one implementation of the merge rules.
+- Each local row keeps the last server copy (`base`), so a rejected edit falls back to the server's version instead of losing the row.
+- Why: The convergence test (#9) can run the exact device code against the exact server code; less duplicated logic between the two data layers.
+- Spec sections affected: 2.2, 8, 10.2 (adds `packages/sync` to the layout; Lane A owns it)
+- Decided by: Claude (Lane A), for review
+
 ## 2026-12-19 — Sync server (sync_push / sync_pull)
 - Decision:
   - **Byte-order HLC comparison everywhere in SQL** (`COLLATE "C"`), because Supabase databases use a language collation that orders text differently from the phone. The test database uses an English ICU collation to prove it.
