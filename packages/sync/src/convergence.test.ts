@@ -13,6 +13,7 @@ import { nodeSqliteDriver } from "./nodeSqlite";
 import { SqliteStore } from "./sqliteStore";
 import { EngineRepository } from "./repository";
 import { loadEmergency, runEmergencyPlan, saveEmergencyProfile, confirmEntry, setEntryNeeded, snoozeReminder } from "./emergencyActions";
+import { rememberProduct, stockItem } from "./captureActions";
 import { makeHousehold, makePool, pgTransport } from "./pgHarness";
 import type { LocalRow, LocalStore } from "./types";
 
@@ -246,6 +247,25 @@ describe.skipIf(!URL).each(STORES)("two devices converge against Postgres — %s
       expect(rows[0].c).toBe(2);
     }
   }, 60_000);
+
+  it("both phones scanning the same new product offline make one item and keep all the stock", async () => {
+    const { time, matt, naomi } = await makeDevices(makeStore);
+    await settle(matt.engine, naomi.engine);
+    const repos = [new EngineRepository(matt.engine, randomUUID), new EngineRepository(naomi.engine, randomUUID)];
+    const zone = await repos[0]!.createZone({ name: "Pantry", tier: "DAILY_PANTRY" });
+    await settle(matt.engine, naomi.engine);
+    for (const [i, r] of repos.entries()) {
+      time.advance();
+      const item = await rememberProduct(r, "0036000291452", { name: i ? "Lentils (Unico)" : "Lentils", brand: null, category: "canned", package_size: 540, package_unit: "ml", kcal_per_package: null });
+      await stockItem(r, item, { zone_id: zone.id, qty: i + 2, date_value: "2028-01-01", date_type: "BEST_BEFORE", source: "BARCODE" }, "2026-12-23");
+    }
+    await settle(naomi.engine, matt.engine);
+    for (const e of [matt.engine, naomi.engine]) expect(await e.rejectedOps()).toEqual([]);
+    for (const r of repos) {
+      expect((await r.listCatalogItems()).map((c) => c.name)).toEqual(["Lentils (Unico)"]);
+      expect((await r.listLots()).reduce((n, l) => n + l.qty_packages, 0)).toBe(5);
+    }
+  }, 30_000);
 
   it("random offline histories converge on both devices and the server", async () => {
     type Action =

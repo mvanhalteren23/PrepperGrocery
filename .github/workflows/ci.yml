@@ -26,6 +26,13 @@ jobs:
       - run: pnpm test
       - name: Preset seed migration matches supabase/presets
         run: node scripts/gen-presets.mjs --check
+      - name: Edge Function bundle matches packages/server
+        run: node scripts/build-functions.mjs --check
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck Edge Functions
+        run: for f in lookup-barcode parse-receipt; do (cd supabase/functions/$f && deno check --no-lock index.ts); done
 
   database:
     name: Migrations, RLS, sync + convergence (Postgres 16)

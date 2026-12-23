@@ -8,10 +8,12 @@
     "lint": "eslint .",
     "test": "pnpm -r --if-present test",
     "test:db": "bash supabase/tests/run.sh",
+    "build:functions": "node scripts/build-functions.mjs",
     "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.0",
     "prettier": "^3.6.0",
     "typescript": "~5.9.0",

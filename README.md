@@ -39,3 +39,13 @@ EXPO_PUBLIC_DEV_DATA=memory npx expo start --web   # quick look in a browser
 Open this folder in Claude Code and send:
 
 > Read CLAUDE.md, docs/SPEC.md, docs/DECISIONS.md and docs/KICKOFF.md, then continue Phase 0 from "Remaining steps". Stop at each point marked "ask first" or "stop for the human".
+
+## Edge Functions
+Logic and tests are in `packages/server`; `supabase/functions/*` are thin wrappers around a bundle of it.
+```bash
+pnpm build:functions                              # after changing packages/server, core or contracts
+supabase functions deploy lookup-barcode parse-receipt
+supabase secrets set ANTHROPIC_API_KEY=...        # receipts only; costs money, so ask first
+supabase secrets set OFF_CONTACT=you@example.com  # optional: contact shown to Open Food Facts
+```
+Product data comes from [Open Food Facts](https://world.openfoodfacts.org) under the Open Database License.
