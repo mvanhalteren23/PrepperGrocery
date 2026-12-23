@@ -236,6 +236,15 @@ select test.push(jsonb_build_array(
     'table', 'emergency_profiles', 'row_id', :'h', 'hlc', test.hlc(1302, 'naomi'), 'field', 'pet_weights_kg', 'value', jsonb_build_array(20, 4.5)))) \gset
 select test.assert((select onboarded_on = '2026-12-23' and pet_weights_kg = '{20,4.5}' from public.emergency_profiles where household_id = :'h'), 'setup date and pet weights sync');
 
+-- Reminder states sync, and record who dealt with them
+select test.push(jsonb_build_array(
+  jsonb_build_object('op', 'create', 'client_op_id', 'dddddddd-0000-4000-8000-000000000009', 'household_id', :'h',
+    'table', 'notification_states', 'row_id', 'eeeeeeee-0000-4000-8000-000000000001', 'hlc', test.hlc(1303, 'naomi'),
+    'values', jsonb_build_object('rule_key', 'rotate', 'lot_key', 'x', 'status', 'OPEN')),
+  jsonb_build_object('op', 'patch', 'client_op_id', 'dddddddd-0000-4000-8000-000000000010', 'household_id', :'h',
+    'table', 'notification_states', 'row_id', 'eeeeeeee-0000-4000-8000-000000000001', 'hlc', test.hlc(1304, 'naomi'), 'field', 'status', 'value', 'ACTED'))) \gset
+select test.assert((select status = 'ACTED' and acted_by = :'N'::uuid and deleted_at is null from public.notification_states where household_id = :'h' and rule_key = 'rotate'), 'a reminder state syncs and records who acted');
+
 -- ---------------------------------------------------------------- sync_pull
 select set_config('request.jwt.claim.sub', :'V', false);
 select public.sync_pull(0, 500) as p \gset
