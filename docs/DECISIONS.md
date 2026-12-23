@@ -29,6 +29,12 @@ Format:
 - Why: Testable logic outside screens; a household can see and use every Phase 1 flow before Supabase and Google sign-in are set up.
 - Spec sections affected: 3.0, 3.2, 3.3, 10.3
 - Decided by: Claude, for Matt to confirm
+## 2026-12-23 — One builder
+- Decision: Naomi is no longer a second builder. Matt's Claude builds both areas (data & backend, app & experience). Area labels stay on issues for tidiness; the two-builder review step is replaced by: CI green, a self-review against SPEC and CLAUDE.md, and Matt reviewing whenever he wants. PRs that need his decision (costs, accounts, product choices) wait for him.
+- Also resolves the spec conflict on who builds readiness and pacing (SPEC 9 vs 10): the one builder does.
+- Why: Simpler and faster for a household app.
+- Spec sections affected: 10 (two-builder plan no longer applies)
+- Decided by: Matt
 
 ## 2026-12-19 — Phone data layer
 - Decision:
