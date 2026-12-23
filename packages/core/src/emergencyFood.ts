@@ -14,20 +14,20 @@ export interface FoodSuggestion {
   category: "canned" | "dry_goods";
   kcal: number;
   est_cost_cents: number;
-  /** Share of the emergency calories this food should aim for, relative to the others. */
+  /** Share of the emergency calories to aim for, relative to the others. Low-calorie cans get less, or the plan is mostly tins. */
   weight: number;
 }
 
 /** Shelf-stable foods that need no cooking. Calories are typical label values. */
 export const FOOD_SUGGESTIONS: readonly FoodSuggestion[] = [
-  { slug: "beans", name: "Canned beans (540 mL)", category: "canned", kcal: 450, est_cost_cents: 180, weight: 2 },
-  { slug: "stew", name: "Canned stew or chili (425 g)", category: "canned", kcal: 400, est_cost_cents: 400, weight: 2 },
+  { slug: "beans", name: "Canned beans (540 mL)", category: "canned", kcal: 450, est_cost_cents: 180, weight: 1 },
+  { slug: "stew", name: "Canned stew or chili (425 g)", category: "canned", kcal: 400, est_cost_cents: 400, weight: 1 },
   { slug: "peanut_butter", name: "Peanut butter (1 kg)", category: "dry_goods", kcal: 5900, est_cost_cents: 700, weight: 2 },
   { slug: "crackers", name: "Crackers (450 g box)", category: "dry_goods", kcal: 2000, est_cost_cents: 400, weight: 2 },
   { slug: "granola_bars", name: "Granola bars (box)", category: "dry_goods", kcal: 800, est_cost_cents: 400, weight: 1 },
   { slug: "trail_mix", name: "Nuts or trail mix (1 kg)", category: "dry_goods", kcal: 5000, est_cost_cents: 1400, weight: 2 },
-  { slug: "fish", name: "Canned tuna or salmon (170 g)", category: "canned", kcal: 180, est_cost_cents: 250, weight: 1 },
-  { slug: "fruit", name: "Canned fruit (398 mL)", category: "canned", kcal: 220, est_cost_cents: 250, weight: 1 },
+  { slug: "fish", name: "Canned tuna or salmon (170 g)", category: "canned", kcal: 180, est_cost_cents: 250, weight: 0.3 },
+  { slug: "fruit", name: "Canned fruit (398 mL)", category: "canned", kcal: 220, est_cost_cents: 250, weight: 0.3 },
 ];
 
 /** Used when neither the item nor a suggestion says how many calories a package has. */

@@ -2,7 +2,9 @@
 import type { ChecklistPatch, EmergencyProfile, GroceryItemView, GroceryReason, HouseholdRepository, Lot } from "@pantry/contracts";
 import {
   addDays,
+  daysBetween,
   buildChecklist,
+  buildDigest,
   computeGaps,
   computeReadiness,
   driftMessage,
@@ -15,12 +17,16 @@ import {
   gapNote,
   isSilenced,
   isSnoozed,
+  kitListSignature,
+  lowStockItems,
   newItemDefaults,
+  parseDoneNote,
   planBundles,
   planDrip,
   replacementsToAdd,
   resolvePreset,
   rotationList,
+  useFirstList,
   type BuildLine,
   type ChecklistEntry,
   type FoodSuggestion,
@@ -248,14 +254,14 @@ export async function confirmPurchase(repo: HouseholdRepository, row: GroceryIte
   const d = await putAwayDefaults(repo, row, today);
   if (!d.entry || !d.confirmOnly) return;
   await confirmEntry(repo, d.entry, true, today);
-  await repo.updateGroceryItem(row.id, { source_note: gapDoneNote(d.entry.key) });
+  await repo.updateGroceryItem(row.id, { source_note: gapDoneNote(d.entry.key, today) });
   await runEmergencyPlan(repo, today);
 }
 
 /** Unticking a list row: it's wanted again, so the gap it fills (and the checklist tick) reopens. */
 export async function undoPurchase(repo: HouseholdRepository, row: GroceryItemView, today: string): Promise<void> {
   const s = await loadEmergency(repo, today);
-  const key = ["water", "food", ...s.checklist.map((e) => e.key)].find((k) => row.source_note === gapDoneNote(k));
+  const key = parseDoneNote(row.source_note)?.key;
   if (!key) return;
   const entry = s.checklist.find((e) => e.key === key);
   if (entry && entry.item_type !== "CONSUMABLE") await saveEntry(repo, entry, { is_confirmed: false, next_review_date: null });
@@ -304,3 +310,34 @@ export function checkDrift(repo: HouseholdRepository, today: string, opts: { set
   });
 }
 
+
+/**
+ * The morning digests for the coming days, worked out now from local data so the phone
+ * can schedule them and still deliver them if the app isn't opened (SPEC 3.3.3).
+ */
+export async function planDigests(
+  repo: HouseholdRepository,
+  args: { today: string; /** False when this morning's time has already passed. */ includeToday: boolean; days: number; /** When this phone last printed the kit list. */ printed: { signature: string; date: string } | null },
+): Promise<{ date: string; title: string; body: string }[]> {
+  const s = await loadEmergency(repo, args.today);
+  const onList = new Set(s.mainRows.filter((r) => !r.is_checked && r.catalog_item_id).map((r) => r.catalog_item_id!));
+  const lowStock = lowStockItems({ items: s.items, lots: s.lots, onList });
+  const changed = !!args.printed && args.printed.signature !== kitListSignature(s);
+  const out: { date: string; title: string; body: string }[] = [];
+  for (let i = args.includeToday ? 0 : 1; out.length < args.days && i <= args.days; i++) {
+    const date = addDays(args.today, i);
+    const stock = { ...s.stock, today: date };
+    const sincePrint = args.printed ? daysBetween(args.printed.date, date) : 0;
+    const digest = buildDigest({
+      date,
+      useFirst: useFirstList({ lots: s.lots, zones: s.zones, items: s.items, today: date }),
+      rotation: rotationList(stock),
+      lowStock,
+      readiness: s.profile.onboarded_on ? computeReadiness(s.profile, s.preset, stock, { ignoreSwaps: true }) : null,
+      states: s.states,
+      reprintKitList: changed && sincePrint > 0 && sincePrint % 30 === 0, // at most monthly
+    });
+    if (digest) out.push({ date, ...digest });
+  }
+  return out;
+}

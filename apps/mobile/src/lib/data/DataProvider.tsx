@@ -1,12 +1,12 @@
 /**
- * Gives screens the household's PantryRepository and sync status.
+ * Gives screens the household's HouseholdRepository and sync status.
  *
  * Screens only ever use `useRepository()` (the contracts interface), so Lane B can
  * swap in the in-memory repository during development by passing `repository`.
  */
 import { randomUUID } from "expo-crypto";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { PantryRepository } from "@pantry/contracts";
+import type { HouseholdRepository } from "@pantry/contracts";
 import { todayIn } from "@pantry/core";
 import { EngineRepository, SqliteStore, SyncEngine, createMemoryRepository, seedDevHousehold } from "@pantry/sync";
 import { DEV_DATA } from "../devMode";
@@ -16,7 +16,7 @@ import { supabaseTransport } from "./supabaseTransport";
 import { SyncController, type SyncStatus } from "./syncController";
 
 interface DataState {
-  repository: PantryRepository | null;
+  repository: HouseholdRepository | null;
   controller: SyncController | null;
   error: string | null;
 }
@@ -32,7 +32,7 @@ export function DataProvider({
   householdId: string;
   userId: string;
   /** Development only: use this repository instead of SQLite + sync. */
-  repository?: PantryRepository;
+  repository?: HouseholdRepository;
   children: ReactNode;
 }) {
   const [state, setState] = useState<DataState>({ repository: injected ?? null, controller: null, error: null });
@@ -82,7 +82,7 @@ export function DataProvider({
 }
 
 /** The household's data. Null until the local database has opened. */
-export function useRepository(): PantryRepository | null {
+export function useRepository(): HouseholdRepository | null {
   return useContext(DataContext).repository;
 }
 

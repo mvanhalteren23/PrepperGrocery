@@ -42,11 +42,11 @@ export function localSchemaVersion(): number {
   return openLocalDb().getFirstSync<{ user_version: number }>("pragma user_version")?.user_version ?? 0;
 }
 
-function kvGet(key: string): string | null {
+export function kvGet(key: string): string | null {
   return openLocalDb().getFirstSync<{ value: string }>("select value from kv where key = ?", key)?.value ?? null;
 }
 
-function kvSet(key: string, value: string): void {
+export function kvSet(key: string, value: string): void {
   openLocalDb().runSync("insert into kv (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", key, value);
 }
 

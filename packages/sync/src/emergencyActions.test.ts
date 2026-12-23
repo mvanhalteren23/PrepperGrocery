@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { FOOD_SUGGESTIONS, WATER_PACKAGE, addDays, gapKeyOf, gapNote, isSnoozed } from "@pantry/core";
+import { FOOD_SUGGESTIONS, WATER_PACKAGE, addDays, gapKeyOf, gapNote, isSnoozed, kitListSignature } from "@pantry/core";
 import { describe, expect, it } from "vitest";
 import { addToList } from "./actions";
 import { createMemoryRepository, seedDevHousehold } from "./devSeed";
 import {
-  addAllMissing, addChecklistItemToList, checkDrift, confirmEntry, confirmPurchase, linkEntry, loadEmergency, moveToDaily, putAway, putAwayDefaults, replaceLot, runEmergencyPlan,
+  addAllMissing, addChecklistItemToList, checkDrift, confirmEntry, confirmPurchase, linkEntry, loadEmergency, moveToDaily, planDigests, putAway, putAwayDefaults, replaceLot, runEmergencyPlan,
   saveEmergencyProfile, setEntryNeeded, snoozeListItem, snoozeReminder, swapFood, undoPurchase,
 } from "./emergencyActions";
 
@@ -47,10 +47,12 @@ describe("setup and DRIP", () => {
     expect((await h.row(WATER_PACKAGE.name)).target_qty).toBe(4);
   });
 
-  it("buying the can opener ticks the checklist and brings the next item", async () => {
+  it("buying the can opener ticks the checklist; the next item comes the next day", async () => {
     const h = await household();
     await confirmPurchase(h.repo, await h.buy("Manual can opener"), TODAY);
     expect(await h.entry("HOME:manual_can_opener")).toMatchObject({ satisfied: true, next_review_date: addDays(TODAY, 365) });
+    expect(await h.buildNames()).toEqual([WATER_PACKAGE.name]);
+    await runEmergencyPlan(h.repo, addDays(TODAY, 1));
     expect(await h.buildNames()).toEqual([FOOD_SUGGESTIONS[0]!.name, WATER_PACKAGE.name]);
     // Unticked by mistake: the checklist goes back too.
     await undoPurchase(h.repo, await h.row("Manual can opener"), TODAY);
@@ -107,7 +109,8 @@ describe("setup and DRIP", () => {
 
   it("swapping a food keeps roughly the same calories and still fills the gap", async () => {
     const h = await household();
-    await confirmPurchase(h.repo, await h.buy("Manual can opener"), TODAY);
+    await confirmPurchase(h.repo, await h.buy("Manual can opener"), addDays(TODAY, -1));
+    await runEmergencyPlan(h.repo, TODAY);
     const row = await h.row(FOOD_SUGGESTIONS[0]!.name);
     const pb = FOOD_SUGGESTIONS.find((f) => f.slug === "peanut_butter")!;
     await swapFood(h.repo, row, pb);
@@ -201,6 +204,20 @@ describe("checklist and drift", () => {
     expect(await h.entry("HOME:radio")).toMatchObject({ needed: true, satisfied: false });
     await expect(linkEntry(h.repo, await h.entry("HOME:radio"), randomUUID())).rejects.toThrow(/consumable/);
     await expect(confirmEntry(h.repo, await h.entry("HOME:garbage_bags"), true, TODAY)).rejects.toThrow(/inventory/);
+  });
+
+  it("plans a week of morning digests that follow the dates", async () => {
+    const h = await household();
+    const plan = (over = {}) => planDigests(h.repo, { today: TODAY, includeToday: false, days: 7, printed: null, ...over });
+    const week = await plan();
+    expect(week.map((d) => d.date)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => addDays(TODAY, n)));
+    expect(week[0]!.body).toMatch(/^Use first: .*Spinach/);
+    expect(week[0]!.body).not.toMatch(/Chickpeas/); // the replacement is already on the list
+    expect((await plan({ includeToday: true }))[0]!.date).toBe(TODAY);
+    const signature = kitListSignature(await h.state());
+    const mentions = async (printed: object) => (await plan({ printed })).filter((d) => /kit list is out of date/.test(d.body)).map((d) => d.date);
+    expect(await mentions({ signature, date: addDays(TODAY, -27) })).toEqual([]);
+    expect(await mentions({ signature: "old", date: addDays(TODAY, -27) })).toEqual([addDays(TODAY, 3)]);
   });
 
   it("alerts once when water drops below target, and not when settings change", async () => {

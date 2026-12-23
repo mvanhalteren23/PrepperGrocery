@@ -14,6 +14,18 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 2 screens and reminders
+- Decision:
+  - **Drip items keep their slot until checked in.** Ticking one in the store doesn't add another. Something owned once (a flashlight) has nothing to put away: ticking it ticks the checklist, and the next item comes the following day.
+  - **Taking an emergency item off the list** offers snooze, "we already have this", "we don't need this" or a food swap instead of a plain remove, because a removed item would come straight back.
+  - **Reminders** are worked out on the phone for the next 7 mornings and rescheduled whenever data changes, so they arrive even if the app isn't opened for a week. Off until the person agrees. Time and quiet hours are per phone and not synced. They use approximate alarms, so a reminder can be a few minutes late and no exact-alarm permission is needed.
+  - **Snoozing** in the app is 1 week for rotation and 3 days for "use first".
+  - **Printed kit list** uses Android's print screen (which can save a PDF). The emergency plan and contacts are blank lines to fill in by hand; the app stores none of it. A reminder to reprint comes at most every 30 days after a change.
+  - **Special medical or dietary needs** are added as the household's own checklist items; no health details are asked for.
+- Not included: "Find a recipe" on use-first reminders (needs a recipe source) and action buttons on the notification itself (tapping opens the app).
+- Spec sections affected: 3.0, 3.3.3, 3.4.0, 3.4.4
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-23 — Phase 2 readiness and pacing engine
 - Decision (numbers the spec leaves open):
   - **Calories per day** when no household target is set: adult 2,000, child 1,400, infant 800.

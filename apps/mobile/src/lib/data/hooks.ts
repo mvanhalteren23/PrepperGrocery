@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeTopic, PantryRepository } from "@pantry/contracts";
+import type { ChangeTopic, HouseholdRepository } from "@pantry/contracts";
 import { useRepository } from "./DataProvider";
 
 /**
@@ -8,7 +8,7 @@ import { useRepository } from "./DataProvider";
  */
 export function useRepoQuery<T>(
   topics: readonly ChangeTopic[],
-  load: (repo: PantryRepository) => Promise<T>,
+  load: (repo: HouseholdRepository) => Promise<T>,
   deps: readonly unknown[] = [],
 ): { data: T | undefined; error: string | null; reload: () => void } {
   const repo = useRepository();
@@ -42,7 +42,7 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = useCallback(
-    async <T,>(fn: (repo: PantryRepository) => Promise<T>): Promise<T | undefined> => {
+    async <T,>(fn: (repo: HouseholdRepository) => Promise<T>): Promise<T | undefined> => {
       if (!repo) return undefined;
       setBusy(true);
       setError(null);

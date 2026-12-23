@@ -169,8 +169,15 @@ const DONE = "gap-done:";
 export function gapNote(key: string): string {
   return NOTE + key;
 }
-export function gapDoneNote(key: string): string {
-  return DONE + key;
+/** The purchase has been put away, or ticked on the checklist on `date`. */
+export function gapDoneNote(key: string, date?: string): string {
+  return DONE + key + (date ? `@${date}` : "");
+}
+/** The gap a finished row filled, and the day it was ticked if that was recorded. */
+export function parseDoneNote(note: string | null): { key: string; date: string | null } | null {
+  if (!note?.startsWith(DONE)) return null;
+  const [key, date] = note.slice(DONE.length).split("@");
+  return { key: key!, date: date ?? null };
 }
 
 type ListRow = Pick<GroceryItemView, "name" | "source_note" | "is_checked" | "target_qty" | "snoozed_until" | "reasons">;

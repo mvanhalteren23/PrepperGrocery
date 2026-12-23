@@ -26,7 +26,15 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2f7d5b",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "scheme": "pantry",
     "experiments": {

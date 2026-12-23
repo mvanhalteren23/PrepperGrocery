@@ -14,6 +14,8 @@
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-linking": "~58.0.18",
+    "expo-notifications": "~58.1.12",
+    "expo-print": "~58.0.9",
     "expo-router": "~58.1.2",
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
