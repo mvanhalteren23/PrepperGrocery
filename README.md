@@ -27,6 +27,14 @@ node scripts/gen-presets.mjs               # regenerate the preset seed migratio
 pnpm --filter @pantry/mobile android       # run the app on an Android phone or emulator
 ```
 
+## Try it without accounts (development mode)
+Runs on a sample household in memory: no sign-in, nothing saved or synced.
+```bash
+cd apps/mobile
+EXPO_PUBLIC_DEV_DATA=memory npx expo run:android   # Android phone or emulator
+EXPO_PUBLIC_DEV_DATA=memory npx expo start --web   # quick look in a browser
+```
+
 ## Continue in Claude Code
 Open this folder in Claude Code and send:
 

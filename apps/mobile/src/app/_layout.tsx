@@ -29,7 +29,7 @@ function Navigator() {
         <Stack.Screen name="household" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !!household}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(app)" />
       </Stack.Protected>
       <Stack.Screen name="auth/callback" />
     </Stack>

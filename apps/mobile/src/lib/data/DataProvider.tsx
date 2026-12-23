@@ -7,7 +7,9 @@
 import { randomUUID } from "expo-crypto";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { PantryRepository } from "@pantry/contracts";
-import { EngineRepository, SqliteStore, SyncEngine } from "@pantry/sync";
+import { todayIn } from "@pantry/core";
+import { EngineRepository, SqliteStore, SyncEngine, createMemoryRepository, seedDevHousehold } from "@pantry/sync";
+import { DEV_DATA } from "../devMode";
 import { hlc } from "../localDb";
 import { openExpoSyncDriver } from "./expoDriver";
 import { supabaseTransport } from "./supabaseTransport";
@@ -39,6 +41,16 @@ export function DataProvider({
     if (injected) return;
     let controller: SyncController | null = null;
     let cancelled = false;
+    if (DEV_DATA) {
+      (async () => {
+        const repo = await createMemoryRepository(randomUUID);
+        await seedDevHousehold(repo, todayIn());
+        if (!cancelled) setState({ repository: repo, controller: null, error: null });
+      })().catch((e) => !cancelled && setState({ repository: null, controller: null, error: e instanceof Error ? e.message : String(e) }));
+      return () => {
+        cancelled = true;
+      };
+    }
     (async () => {
       const store = await SqliteStore.open(await openExpoSyncDriver(householdId));
       const engine = new SyncEngine({

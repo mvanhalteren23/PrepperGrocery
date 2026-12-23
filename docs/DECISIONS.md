@@ -14,6 +14,22 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 1 screens
+- Decision:
+  - **Development mode** (`EXPO_PUBLIC_DEV_DATA=memory`): skips sign-in and runs on an in-memory sample household (`packages/sync/devSeed.ts`). Nothing is saved or synced. Never set it in an install for real use.
+  - **Web preview** (development only): the app also builds for the browser in development mode, so screens can be checked without a phone. Web-only stand-ins: `localDb.web.ts`, `expoDriver.web.ts`, `supabase.web.ts`. Android remains the only real target.
+  - **Use First lead times:** 3 days for produce, dairy and meat; 14 days for everything else (the top of the SPEC 3.3 ranges). Only fridge and pantry zones. Past best-before = "check before use"; past expiry = "replace".
+  - **Default shelf lives** for check-in by category (milk +7 days and canned +24 months per SPEC 3.2; others in `packages/core/shelfLife.ts`). An item's own shelf life wins.
+  - **Duplicate warning** offers "Use 1 from <zone>": moves one package into the daily pantry and takes the just-added item off the list. "Buy anyway" keeps it.
+  - **Adding a name that matches an unlinked row** merges into that row and links it to the catalog item, instead of creating a second row (found while testing).
+  - **Staples** are checked once a day when the list opens; low stock adds both STAPLE and LOW_STOCK badges. Making a list item a staple links it to (or creates) its catalog item.
+  - **Check-in** of an item not in the catalog asks for a category (for its default date), creates the catalog item and remembers the zone as its default.
+  - **"Count now"** writes a SET event (a stock-take), which is robust to edits from the other phone (SPEC 2.3).
+  - **Multi-step actions** (add to list, move stock, check-in, staples) live in `packages/sync/actions.ts`, tested against the in-memory repository, not in screens.
+- Why: Testable logic outside screens; a household can see and use every Phase 1 flow before Supabase and Google sign-in are set up.
+- Spec sections affected: 3.0, 3.2, 3.3, 10.3
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-19 — Phone data layer
 - Decision:
   - **Repository:** `EngineRepository` (packages/sync) implements the contracts `PantryRepository` on top of `SyncEngine`. The app uses it with `SqliteStore` + Supabase; Lane B's in-memory repository (#10) is the same class with `MemoryStore` + `offlineTransport()`, so behaviour is identical.
