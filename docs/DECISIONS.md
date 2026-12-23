@@ -14,6 +14,17 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 3 scan and receipt screens
+- Decision:
+  - **One scan screen** does everything: put away, use one, or add to the list. The zone stays selected between scans. A product number can always be typed instead.
+  - A scanned product that looks like something the household already has can be **linked to it** rather than added again. An item holds one barcode, so a second brand linked to the same item is looked up again each time.
+  - When a product can't be found or the phone is offline, naming it once is enough: the barcode is remembered.
+  - **Receipts:** the person drags two lines so only the products are sent, and always reviews the result. Nothing is stocked without a tap. Temporary photo files are deleted from the phone after reading.
+  - Receipt dates are estimated from the kind of food (there's no date on a receipt).
+  - Date entry keeps the existing day/week buttons instead of a scroll wheel (SPEC 3.2).
+- Spec sections affected: 3.2
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-23 — Phase 3 barcode and receipt logic
 - Decision:
   - Edge Function logic lives in **`packages/server`** (tested without a server) and is bundled into `supabase/functions/_shared/pantry-server.js`; the functions are thin wrappers. Run `pnpm build:functions` after changing it. CI checks the bundle and typechecks the functions with Deno.
