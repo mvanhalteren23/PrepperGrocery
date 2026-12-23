@@ -3,7 +3,7 @@
  * the PantryRepository interface, so they behave the same on the in-memory and the
  * real data layer, and they're tested here rather than in screens.
  */
-import { normalizeItemName, type AddGroceryResult, type CatalogItem, type DateType, type GroceryItemView, type GroceryReason, type Lot, type NewCatalogItem, type NewGroceryItem, type PantryRepository, type StoreType, type Zone } from "@pantry/contracts";
+import { normalizeItemName, type AddGroceryResult, type CatalogItem, type DateType, type EventSource, type GroceryItemView, type GroceryReason, type Lot, type NewCatalogItem, type NewGroceryItem, type PantryRepository, type StoreType, type Zone } from "@pantry/contracts";
 import { defaultDateFor, dueStaples, findMatchingLot, findUsableStock, type StockMatch } from "@pantry/core";
 
 const FRIDGE_CATEGORIES = new Set(["dairy", "produce", "protein"]);
@@ -24,7 +24,7 @@ export async function findCatalogItemByName(repo: PantryRepository, name: string
 }
 
 /** Find-or-create a lot of an item in a zone with a given date. */
-async function lotFor(repo: PantryRepository, target: { catalog_item_id: string; zone_id: string; date_value: string | null; date_type: DateType }): Promise<Lot> {
+export async function lotFor(repo: PantryRepository, target: { catalog_item_id: string; zone_id: string; date_value: string | null; date_type: DateType }): Promise<Lot> {
   const existing = findMatchingLot(await repo.listLots({ zone_id: target.zone_id, catalog_item_id: target.catalog_item_id, include_empty: true }), target);
   return existing ?? (await repo.createLot({ ...target }));
 }
@@ -91,6 +91,7 @@ export interface CheckInOptions {
   newItem?: Pick<NewCatalogItem, "package_size" | "package_unit">;
   /** Stock this item instead of the one the list row names. */
   catalog_item_id?: string | null;
+  source?: EventSource;
 }
 
 /** Put a bought grocery item into inventory (SPEC 3.0 one-tap check-in): an ADD event, never a direct quantity write. */
@@ -103,7 +104,7 @@ export async function checkIn(repo: PantryRepository, groceryItem: GroceryItemVi
   if (groceryItem.catalog_item_id !== catalog.id) await repo.updateGroceryItem(groceryItem.id, { catalog_item_id: catalog.id });
   if (!catalog.default_zone_id) await repo.updateCatalogItem(catalog.id, { default_zone_id: opts.zone_id });
   const lot = await lotFor(repo, { catalog_item_id: catalog.id, zone_id: opts.zone_id, date_value: opts.date_value, date_type: opts.date_type });
-  await repo.recordEvent({ event_type: "ADD", lot_id: lot.id, delta_qty: opts.qty, source: "MANUAL" });
+  await repo.recordEvent({ event_type: "ADD", lot_id: lot.id, delta_qty: opts.qty, source: opts.source ?? "MANUAL" });
   return lot;
 }
 

@@ -14,6 +14,19 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 3 barcode and receipt logic
+- Decision:
+  - Edge Function logic lives in **`packages/server`** (tested without a server) and is bundled into `supabase/functions/_shared/pantry-server.js`; the functions are thin wrappers. Run `pnpm build:functions` after changing it. CI checks the bundle and typechecks the functions with Deno.
+  - **Barcodes** are stored as 13 digits (UPC-A gets a leading zero, UPC-E is expanded) or 8 for EAN-8. Codes a store prints itself (weighed meat, deli) carry a price, so they are never remembered or looked up.
+  - **Product cache:** 90 days if found, 7 days if not. Outages are never cached, and an old answer is used if the service is down.
+  - **An item the household already has** keeps its own name and details; a lookup only fills gaps.
+  - **Receipt photos are never stored.** They go to the model and are dropped. Lines with a masked or valid card number, or payment words with a number, are removed on the server; every other number of 7+ digits is blanked.
+  - **Receipt matching:** close names (score 0.8+) tick the list item. Weaker matches ("Almond milk" / "Milk") are only suggested. Lines the model is under 55% sure about start unticked.
+  - **Receipt model:** Claude Haiku 5.5 behind the `VisionModel` adapter; `RECEIPT_MODEL` changes it. A model with no known price is logged as expensive, so the cap errs on the safe side. The model for photo diffs is still open (SPEC 11.2).
+- To settle when the key is added: the API account's data-retention terms (SPEC 3.1.5 asks for zero retention, which may need to be requested).
+- Spec sections affected: 3.1.5, 3.2, 5, 6
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-23 — Phase 3 capture schema
 - Decision:
   - The **household barcode index is no longer unique** (SPEC 4 says unique). Two phones scanning the same new product offline would have had the second phone's item and stock refused. Scanned items get an id derived from the barcode, so both phones create the same row.

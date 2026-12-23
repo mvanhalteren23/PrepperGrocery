@@ -6,3 +6,4 @@ export * from "./repository";
 export * from "./devSeed";
 export * from "./actions";
 export * from "./emergencyActions";
+export * from "./captureActions";

@@ -240,22 +240,33 @@ export async function putAwayDefaults(repo: HouseholdRepository, row: GroceryIte
 
 /** Put a purchase away, updating the checklist and reporting older stock it replaces. */
 export async function putAway(repo: HouseholdRepository, row: GroceryItemView, opts: CheckInOptions, today: string): Promise<{ lot: Lot; oldLots: Lot[] }> {
+  const done = await stockPurchase(repo, row, opts, today);
+  await runEmergencyPlan(repo, today);
+  return done;
+}
+
+/** putAway without topping up the list afterwards, for doing several in a row. */
+export async function stockPurchase(repo: HouseholdRepository, row: GroceryItemView, opts: CheckInOptions, today: string): Promise<{ lot: Lot; oldLots: Lot[] }> {
   const d = await putAwayDefaults(repo, row, today);
   const { category, ...size } = d.newItem ?? { category: opts.category };
-  const lot = await checkIn(repo, row, { ...opts, category: opts.category ?? category, newItem: size, catalog_item_id: d.entry?.catalog_item_id ?? opts.catalog_item_id });
+  const lot = await checkIn(repo, row, { ...opts, category: opts.category ?? category, newItem: { ...size, ...opts.newItem }, catalog_item_id: d.entry?.catalog_item_id ?? opts.catalog_item_id });
   if (d.entry && !d.entry.catalog_item_id) await linkEntry(repo, d.entry, lot.catalog_item_id);
   if (d.gapKey) await repo.updateGroceryItem(row.id, { source_note: gapDoneNote(d.gapKey) });
-  await runEmergencyPlan(repo, today);
   return { lot, oldLots: d.oldLots.filter((l) => l.id !== lot.id) };
 }
 
 /** A ticked-off durable or document: tick it on the checklist too. */
 export async function confirmPurchase(repo: HouseholdRepository, row: GroceryItemView, today: string): Promise<void> {
+  if (await tickPurchase(repo, row, today)) await runEmergencyPlan(repo, today);
+}
+
+/** confirmPurchase without topping up the list afterwards. False if the row isn't that kind of item. */
+export async function tickPurchase(repo: HouseholdRepository, row: GroceryItemView, today: string): Promise<boolean> {
   const d = await putAwayDefaults(repo, row, today);
-  if (!d.entry || !d.confirmOnly) return;
+  if (!d.entry || !d.confirmOnly) return false;
   await confirmEntry(repo, d.entry, true, today);
   await repo.updateGroceryItem(row.id, { source_note: gapDoneNote(d.entry.key, today) });
-  await runEmergencyPlan(repo, today);
+  return true;
 }
 
 /** Unticking a list row: it's wanted again, so the gap it fills (and the checklist tick) reopens. */

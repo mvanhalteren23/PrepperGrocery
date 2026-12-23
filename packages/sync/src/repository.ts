@@ -254,7 +254,8 @@ export class EngineRepository implements HouseholdRepository {
   }
 
   async createCatalogItem(input: NewCatalogItem): Promise<CatalogItem> {
-    const id = this.newId();
+    // Two phones scanning the same new product offline must make one item, not two.
+    const id = input.barcode ? uuidV5(`barcode:${input.barcode}`, this.engine.householdId) : this.newId();
     const values: Record<string, unknown> = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
     await this.engine.create("catalog_items", id, values);
     return toCatalog({ id, values, fieldHlc: {}, deletedHlc: null });
