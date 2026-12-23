@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  Barcode,
   EmergencyProfile,
+  ParseReceiptRequest,
   HlcString,
   InventoryEvent,
   PatchFieldOp,
@@ -179,5 +181,16 @@ describe("Emergency entities (SPEC 3.4)", () => {
     for (const bad of [{ target_days: 0 }, { drip_items_on_list: 11 }, { heat_multiplier: 1.5 }, { bundle_interval_days: 10 }, { pet_weights_kg: [0] }]) {
       expect(EmergencyProfile.safeParse({ ...profile, ...bad }).success, JSON.stringify(bad)).toBe(false);
     }
+  });
+});
+
+describe("Capture (SPEC 3.2)", () => {
+  it("barcodes are EAN-8 or 13 digits", () => {
+    expect(["96385074", "0012345678905", "012345678905", "x"].map((b) => Barcode.safeParse(b).success)).toEqual([true, true, false, false]);
+  });
+  it("receipt images must be plain base64 JPEG for a household", () => {
+    const ok = { household_id: U(1), image_base64: "A".repeat(200), media_type: "image/jpeg" };
+    expect(ParseReceiptRequest.safeParse(ok).success).toBe(true);
+    for (const bad of [{ image_base64: "data:image/jpeg;base64," + "A".repeat(200) }, { media_type: "text/html" }, { household_id: "x" }]) expect(ParseReceiptRequest.safeParse({ ...ok, ...bad }).success).toBe(false);
   });
 });

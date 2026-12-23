@@ -14,6 +14,14 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 3 capture schema
+- Decision:
+  - The **household barcode index is no longer unique** (SPEC 4 says unique). Two phones scanning the same new product offline would have had the second phone's item and stock refused. Scanned items get an id derived from the barcode, so both phones create the same row.
+  - The **spending guard runs in the database** (`begin_model_run` / `finish_model_run`): 30 runs a day and a monthly cap (default USD $15, `households.model_monthly_cap_cents`, changeable by the owner), in the household's time zone. Receipts and photos share it.
+  - `vision_runs` records what kind of run it was, who started it, and costs below a cent.
+- Spec sections affected: 3.1.5, 3.2, 4, 5
+- Decided by: Claude
+
 ## 2026-12-23 — Phase 2 screens and reminders
 - Decision:
   - **Drip items keep their slot until checked in.** Ticking one in the store doesn't add another. Something owned once (a flashlight) has nothing to put away: ticking it ticks the checklist, and the next item comes the following day.
