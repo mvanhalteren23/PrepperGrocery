@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-23 — Hosted Supabase project
+- Decision: the hosted project is `preppergrocery` (ref `mubasyhvvaadebxispqu`) in Matt's personal Supabase org, free plan, US West (Oregon), Postgres 17. All migrations were loaded from the repo at a pinned commit and checked by SHA-256. A hardening migration follows Supabase's security advisor: no TRUNCATE for signed-in users, no privileged functions for signed-out visitors, pinned search paths.
+- Why: Matt chose Oregon for speed and paused `room-1046` to stay within the free plan's two active projects. A free project can be paused after about a week without activity.
+- Spec sections affected: 6
+- Decided by: Matt (region, pausing), Claude (hardening)
+
 ## 2026-12-23 — Phase 3 scan and receipt screens
 - Decision:
   - **One scan screen** does everything: put away, use one, or add to the list. The zone stays selected between scans. A product number can always be typed instead.
