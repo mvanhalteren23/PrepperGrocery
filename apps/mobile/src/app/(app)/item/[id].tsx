@@ -1,7 +1,7 @@
 /** Edit a grocery list item: name, amount, where to find it, and whether it repeats (issues #11, #12). */
-import type { GroceryItemView, PantryRepository, StoreType } from "@pantry/contracts";
-import { STORE_TYPE_LABEL, STORE_TYPE_ORDER } from "@pantry/core";
-import { findCatalogItemByName } from "@pantry/sync";
+import type { GroceryItemView, HouseholdRepository, StoreType } from "@pantry/contracts";
+import { FOOD_SUGGESTIONS, STORE_TYPE_LABEL, STORE_TYPE_ORDER, foodSuggestionByName, gapKeyOf, todayIn, type ChecklistEntry } from "@pantry/core";
+import { confirmEntry, findCatalogItemByName, loadEmergency, setEntryNeeded, snoozeListItem, swapFood } from "@pantry/sync";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -9,13 +9,17 @@ import { ReasonBadges } from "@/components/pantry";
 import { Body, Button, Chips, EmptyState, ErrorText, Field, Screen, SectionTitle, Stepper } from "@/components/ui";
 import { useAction, useRepoQuery } from "@/lib/data/hooks";
 
-async function loadItem(repo: PantryRepository, id: string) {
-  const list = await repo.getMainList();
-  const [items, staples, stores, catalog] = await Promise.all([repo.listGroceryItems(list.id, { include_checked: true }), repo.listStaples(), repo.listStores(), repo.listCatalogItems()]);
-  const item = items.find((i) => i.id === id) ?? null;
+async function loadItem(repo: HouseholdRepository, id: string) {
+  const [e, staples, stores] = await Promise.all([loadEmergency(repo, todayIn()), repo.listStaples(), repo.listStores()]);
+  const catalog = e.items;
+  const rows = [...e.mainRows, ...e.buildRows];
+  const item = rows.find((i) => i.id === id) ?? null;
+  // Items the app added for emergencies have their own ways off the list.
+  const gapKey = item && item.reasons.every((r) => r === "EMERGENCY_BUILD" || r === "EMERGENCY_GAP") ? gapKeyOf(item, e.checklist) : null;
+  const emergency = gapKey ? { gapKey, entry: e.checklist.find((c) => c.key === gapKey) ?? null, listed: new Set(rows.filter((r) => !r.is_checked).map((r) => foodSuggestionByName(r.name)?.slug)) } : null;
   const catalogItem = item?.catalog_item_id ? catalog.find((c) => c.id === item.catalog_item_id) ?? null : null;
   const aisles = stores[0] ? (await repo.listStoreAisles(stores[0].id)).map((a) => a.aisle) : [];
-  return { item, staple: catalogItem ? staples.find((s) => s.catalog_item_id === catalogItem.id) ?? null : null, catalogItem, aisles };
+  return { item, staple: catalogItem ? staples.find((s) => s.catalog_item_id === catalogItem.id) ?? null : null, catalogItem, aisles, emergency };
 }
 
 const REPEAT = [
@@ -34,7 +38,7 @@ export default function EditGroceryItem() {
   return <Editor key={data.item.id} {...data} item={data.item} />;
 }
 
-function Editor({ item, staple, catalogItem, aisles }: { item: GroceryItemView; staple: Awaited<ReturnType<typeof loadItem>>["staple"]; catalogItem: Awaited<ReturnType<typeof loadItem>>["catalogItem"]; aisles: string[] }) {
+function Editor({ item, staple, catalogItem, aisles, emergency }: { item: GroceryItemView; staple: Awaited<ReturnType<typeof loadItem>>["staple"]; catalogItem: Awaited<ReturnType<typeof loadItem>>["catalogItem"]; aisles: string[]; emergency: Awaited<ReturnType<typeof loadItem>>["emergency"] }) {
   const action = useAction();
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(item.target_qty);
@@ -72,6 +76,7 @@ function Editor({ item, staple, catalogItem, aisles }: { item: GroceryItemView; 
   return (
     <Screen>
       <ReasonBadges reasons={item.reasons} />
+      {emergency ? <EmergencyOptions item={item} {...emergency} /> : null}
       <Field label="Name" value={name} onChangeText={setName} maxLength={200} />
       <SectionTitle>Amount</SectionTitle>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
@@ -85,7 +90,9 @@ function Editor({ item, staple, catalogItem, aisles }: { item: GroceryItemView; 
       <Field label="Aisle" placeholder="e.g. Dairy" value={aisle} onChangeText={setAisle} maxLength={60} />
       {aisles.length ? <Chips label="Aisles" value={aisles.find((a) => a.toLowerCase() === aisle.trim().toLowerCase()) ?? null} onChange={setAisle} options={aisles.map((a) => ({ value: a, label: a }))} /> : null}
 
-      <SectionTitle>Keep it stocked</SectionTitle>
+      {emergency ? null : (
+        <>
+          <SectionTitle>Keep it stocked</SectionTitle>
       <Body small muted>
         A staple comes back on the list by itself.
       </Body>
@@ -107,10 +114,51 @@ function Editor({ item, staple, catalogItem, aisles }: { item: GroceryItemView; 
           <Stepper label="low-stock level" value={par} onChange={setPar} />
         </View>
       ) : null}
+        </>
+      )}
 
       <ErrorText message={action.error} />
       <Button label="Save" icon="checkmark" busy={action.busy} onPress={() => void save()} />
-      <Button label="Remove from list" variant="ghost" icon="trash-outline" onPress={() => void action.run((repo) => repo.deleteGroceryItem(item.id).then(() => true)).then((ok) => ok && router.back())} />
+      {emergency ? null : <Button label="Remove from list" variant="ghost" icon="trash-outline" onPress={() => void action.run((repo) => repo.deleteGroceryItem(item.id).then(() => true)).then((ok) => ok && router.back())} />}
     </Screen>
+  );
+}
+
+/** An emergency item would come straight back if it were just removed, so offer what the person probably means. */
+function EmergencyOptions({ item, gapKey, entry, listed }: { item: GroceryItemView; gapKey: string; entry: ChecklistEntry | null; listed: ReadonlySet<string | undefined> }) {
+  const today = todayIn();
+  const action = useAction();
+  const leave = (p: Promise<unknown>) => void p.then((ok) => ok && router.back());
+  const swaps = gapKey === "food" ? FOOD_SUGGESTIONS.filter((f) => !listed.has(f.slug)).slice(0, 6) : [];
+  return (
+    <>
+      <SectionTitle>Not now</SectionTitle>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[
+          [7, "Snooze a week"],
+          [14, "2 weeks"],
+          [30, "A month"],
+        ].map(([days, label]) => (
+          <Button key={days} compact variant="secondary" label={String(label)} onPress={() => leave(action.run((repo) => snoozeListItem(repo, item.id, Number(days), today).then(() => true)))} />
+        ))}
+      </View>
+      {entry ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {entry.item_type !== "CONSUMABLE" ? <Button compact variant="ghost" label="We already have this" onPress={() => leave(action.run((repo) => confirmEntry(repo, entry, true, today).then(() => true)))} /> : null}
+          <Button compact variant="ghost" label="We don't need this" onPress={() => leave(action.run((repo) => setEntryNeeded(repo, entry, false, today).then(() => true)))} />
+        </View>
+      ) : null}
+      {swaps.length ? (
+        <>
+          <SectionTitle>Swap for another food</SectionTitle>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {swaps.map((f) => (
+              <Button key={f.slug} compact variant="secondary" label={f.name} onPress={() => leave(action.run((repo) => swapFood(repo, item, f).then(() => true)))} />
+            ))}
+          </View>
+        </>
+      ) : null}
+      <ErrorText message={action.error} />
+    </>
   );
 }

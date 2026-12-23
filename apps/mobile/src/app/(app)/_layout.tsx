@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { useTokens } from "@/components/ui";
 import { DataProvider } from "@/lib/data/DataProvider";
+import { HouseholdUpkeep } from "@/lib/reminders/HouseholdUpkeep";
 import { useSession } from "@/lib/session";
 
 /** Everything a signed-in household member sees. The data layer opens once here. */
@@ -11,6 +12,7 @@ export default function AppLayout() {
   if (!household || !session) return null;
   return (
     <DataProvider householdId={household.id} userId={session.user.id}>
+      <HouseholdUpkeep />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: t.surface },
@@ -24,6 +26,8 @@ export default function AppLayout() {
         <Stack.Screen name="item/[id]" options={{ title: "Edit item", presentation: "modal" }} />
         <Stack.Screen name="staples" options={{ title: "Staples" }} />
         <Stack.Screen name="use-first" options={{ title: "Use first" }} />
+        <Stack.Screen name="emergency-setup" options={{ title: "Emergency setup" }} />
+        <Stack.Screen name="checklist" options={{ title: "Emergency checklist" }} />
       </Stack>
     </DataProvider>
   );

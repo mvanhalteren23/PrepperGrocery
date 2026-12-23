@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ScrollView } from "react-native";
+import { ReminderSettings } from "@/components/ReminderSettings";
 import { Body, Button, ErrorText, Screen, Title } from "@/components/ui";
 import { signOut } from "@/lib/auth";
 import { useDataError, useSyncStatus } from "@/lib/data/DataProvider";
@@ -42,6 +43,8 @@ export default function SettingsScreen() {
           <Body muted>Only the household owner can create invite codes.</Body>
         )}
         <ErrorText message={error} />
+
+        <ReminderSettings />
 
         <Title>Sync</Title>
         <ErrorText message={dataError} />

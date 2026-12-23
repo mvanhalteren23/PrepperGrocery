@@ -2,7 +2,7 @@
  * One zone's stock (SPEC 3.0, 3.1; issue #14): add stock, use some, correct the
  * count, move it to another zone, or mark it wasted. Every change is an event.
  */
-import type { CatalogItem, DateType, Lot, PantryRepository, Zone } from "@pantry/contracts";
+import type { CatalogItem, DateType, Lot, HouseholdRepository, Zone } from "@pantry/contracts";
 import { defaultDateFor, todayIn } from "@pantry/core";
 import { findCatalogItemByName, moveStock } from "@pantry/sync";
 import { Stack, router, useLocalSearchParams } from "expo-router";
@@ -13,7 +13,7 @@ import { Body, Button, Card, Chips, Divider, EmptyState, ErrorText, Field, IconB
 import { useAction, useRepoQuery } from "@/lib/data/hooks";
 import { ZoneSheet } from "@/components/ZoneSheet";
 
-async function loadZone(repo: PantryRepository, id: string) {
+async function loadZone(repo: HouseholdRepository, id: string) {
   const [zones, lots, items] = await Promise.all([repo.listZones(), repo.listLots({ zone_id: id }), repo.listCatalogItems()]);
   const byId = new Map(items.map((i) => [i.id, i]));
   return {
@@ -157,7 +157,24 @@ function LotSheet({ entry, zones, onClose }: { entry: { lot: Lot; item: CatalogI
   const [count, setCount] = useState(lot.qty_packages);
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [moveQty, setMoveQty] = useState(Math.min(1, lot.qty_packages));
+  const [wasted, setWasted] = useState(false);
   const done = (p: Promise<unknown>) => void p.then((r) => r !== undefined && onClose());
+  const par = item.par_level_packages;
+
+  // SPEC 3.3.3 wasted follow-up: maybe we're keeping too many.
+  if (wasted && par) {
+    const lower = Math.max(0, par - 1);
+    return (
+      <Sheet visible onClose={onClose} title="Keep fewer?">
+        <Body>
+          {item.name} goes back on the list when you have {fmtQty(par)} or fewer. Lower that to {fmtQty(lower)}?
+        </Body>
+        <ErrorText message={action.error} />
+        <Button label={`Lower to ${fmtQty(lower)}`} onPress={() => done(action.run((repo) => repo.updateCatalogItem(item.id, { par_level_packages: lower }).then(() => true)))} />
+        <Button label={`Keep it at ${fmtQty(par)}`} variant="ghost" onPress={onClose} />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet visible onClose={onClose} title={item.name}>
@@ -188,7 +205,7 @@ function LotSheet({ entry, zones, onClose }: { entry: { lot: Lot; item: CatalogI
       <SectionTitle>Used up or thrown out</SectionTitle>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <Button compact variant="secondary" label="All used" icon="checkmark-done" onPress={() => done(action.run((repo) => repo.recordEvent({ event_type: "CONSUME", lot_id: lot.id, delta_qty: -lot.qty_packages }).then(() => true)))} />
-        <Button compact variant="danger" label="Wasted" icon="trash-outline" onPress={() => done(action.run((repo) => repo.recordEvent({ event_type: "EXPIRE", lot_id: lot.id, delta_qty: -lot.qty_packages }).then(() => true)))} />
+        <Button compact variant="danger" label="Wasted" icon="trash-outline" onPress={() => void action.run((repo) => repo.recordEvent({ event_type: "EXPIRE", lot_id: lot.id, delta_qty: -lot.qty_packages }).then(() => true)).then((ok) => ok && (par ? setWasted(true) : onClose()))} />
       </View>
       <ErrorText message={action.error} />
     </Sheet>

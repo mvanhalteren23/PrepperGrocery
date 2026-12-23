@@ -220,9 +220,13 @@ describe("DRIP (SPEC 3.4.0)", () => {
     expect(drip([W, O])).toEqual([]);
     expect(drip([W]).map((l) => l.gap_key)).toEqual(["HOME:manual_can_opener"]);
   });
-  it("they stay until bought; a bought item frees its slot for the next gap", () => {
-    expect(drip([{ ...W, is_checked: true }, O]).map((l) => l.gap_key)).toEqual(["food"]); // water is in the cart, so not asked for again
-    expect(drip([{ ...W, is_checked: true, source_note: gapDoneNote("water") }, O]).map((l) => l.gap_key)).toEqual(["water"]); // put away, more still needed
+  it("they stay until bought, and keep the slot until checked in, so a shopping trip can end", () => {
+    const bought = { ...W, is_checked: true };
+    expect(drip([bought, O])).toEqual([]);
+    expect(drip([{ ...bought, source_note: gapDoneNote("water") }, O]).map((l) => l.gap_key)).toEqual(["water"]); // put away, more still needed
+    const ticked = (date: string) => ({ ...O, is_checked: true, source_note: gapDoneNote("HOME:manual_can_opener", date) });
+    expect(drip([W, ticked(TODAY)])).toEqual([]);
+    expect(drip([W, ticked(addDays(TODAY, -1))])).toHaveLength(1);
   });
   it("a snoozed item frees its slot but isn't offered again until the snooze ends", () => {
     expect(drip([{ ...W, snoozed_until: addDays(TODAY, 7) }, O]).map((l) => l.gap_key)).toEqual(["food"]);

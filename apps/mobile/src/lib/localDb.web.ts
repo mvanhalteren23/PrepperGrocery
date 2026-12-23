@@ -3,6 +3,9 @@ import { HlcClock } from "@pantry/core";
 
 const kv = new Map<string, string>();
 
+export const kvGet = (key: string): string | null => kv.get(key) ?? null;
+export const kvSet = (key: string, value: string): void => void kv.set(key, value);
+
 export function openLocalDb(): void {}
 
 export function localSchemaVersion(): number {

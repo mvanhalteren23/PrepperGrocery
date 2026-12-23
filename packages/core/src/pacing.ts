@@ -2,7 +2,7 @@
 import type { EmergencyProfile, GroceryItemView } from "@pantry/contracts";
 import type { ChecklistEntry } from "./checklist";
 import { addDays, daysBetween } from "./dates";
-import { GAP_THEME, checklistLine, foodLine, gapKeyOf, nextFood, onTheWay, planFood, waterLine, type BuildLine, type Gap } from "./gaps";
+import { GAP_THEME, checklistLine, foodLine, gapKeyOf, nextFood, onTheWay, parseDoneNote, planFood, waterLine, type BuildLine, type Gap } from "./gaps";
 import { WATER_PACKAGE } from "./emergencyFood";
 import type { Readiness } from "./readiness";
 
@@ -12,13 +12,23 @@ export function isSnoozed(row: Pick<Row, "snoozed_until">, today: string): boole
   return !!row.snoozed_until && row.snoozed_until.slice(0, 10) > today;
 }
 
+/**
+ * A ticked item keeps its slot until it's checked in (put away). Something owned once,
+ * like a flashlight, has nothing to put away, so it keeps its slot for the rest of the
+ * day. Otherwise ticking items in the store would keep adding new ones.
+ */
+function holdsSlot(row: Pick<Row, "source_note">, today: string): boolean {
+  const done = parseDoneNote(row.source_note);
+  return !done || done.date === today;
+}
+
 /** Most packages of one food to ask for at a time in DRIP. */
 const DRIP_FOOD_MAX = 6;
 
 /**
  * DRIP: top the main list up to `drip_items_on_list` unchecked emergency items.
  * Water and food come in one-day steps so they fit an ordinary shopping trip. A gap
- * that is already on a list, snoozed, or in the cart but not put away isn't repeated.
+ * that is already on a list, snoozed or in the cart isn't repeated.
  */
 export function planDrip(args: {
   profile: Pick<EmergencyProfile, "build_pace" | "paused" | "drip_items_on_list" | "onboarded_on">;
@@ -31,7 +41,7 @@ export function planDrip(args: {
 }): BuildLine[] {
   const { profile, gaps, readiness, checklist, mainRows, otherRows = [], today } = args;
   if (profile.build_pace !== "DRIP" || profile.paused || !profile.onboarded_on) return [];
-  const open = mainRows.filter((r) => !r.is_checked && !isSnoozed(r, today) && r.reasons.includes("EMERGENCY_BUILD")).length;
+  const open = mainRows.filter((r) => r.reasons.includes("EMERGENCY_BUILD") && (r.is_checked ? holdsSlot(r, today) : !isSnoozed(r, today))).length;
   let slots = profile.drip_items_on_list - open;
   const taken = new Set([...mainRows, ...otherRows].map((r) => gapKeyOf(r, checklist)));
   const out: BuildLine[] = [];

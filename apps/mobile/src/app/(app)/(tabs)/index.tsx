@@ -5,14 +5,16 @@
  * - grouped by store type and the store's aisle order — issue #11
  * - put-away after an item is ticked off (check-in)   — issue #13
  * - due staples added when the list opens            — issue #12
+ * - readiness line, snoozed items and the separate kit-build list (SPEC 3.0, 3.4.0)
  */
-import type { DateType, GroceryItemView, PantryRepository } from "@pantry/contracts";
-import { STORE_TYPE_LABEL, dateLabel, defaultDateFor, groupGroceryItems, stockBannerText, todayIn, useFirstList, type StockMatch } from "@pantry/core";
-import { addDueStaples, addToList, checkIn, checkInDefaults, moveStock } from "@pantry/sync";
+import type { DateType, GroceryItemView, HouseholdRepository, Lot } from "@pantry/contracts";
+import { STORE_TYPE_LABEL, dateLabel, defaultDateFor, groupGroceryItems, isSnoozed, readinessHeadline, stockBannerText, todayIn, useFirstList, type StockMatch } from "@pantry/core";
+import { addDueStaples, addToList, confirmPurchase, loadEmergency, moveStock, moveToDaily, putAway, putAwayDefaults, undoPurchase } from "@pantry/sync";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
-import { CATEGORY_OPTIONS, DateField, ReasonBadges, ZonePicker } from "@/components/pantry";
+import { CATEGORY_OPTIONS, DateField, ReasonBadges, formatDate, ZonePicker } from "@/components/pantry";
 import {
   Badge,
   Banner,
@@ -35,29 +37,25 @@ import {
 } from "@/components/ui";
 import { useAction, useRepoQuery } from "@/lib/data/hooks";
 
-async function loadHome(repo: PantryRepository) {
-  const list = await repo.getMainList();
-  const [items, zones, catalog, lots, stores] = await Promise.all([
-    repo.listGroceryItems(list.id, { include_checked: true }),
-    repo.listZones(),
-    repo.listCatalogItems(),
-    repo.listLots(),
-    repo.listStores(),
-  ]);
+async function loadHome(repo: HouseholdRepository, today: string) {
+  const [e, stores] = await Promise.all([loadEmergency(repo, today), repo.listStores()]);
   const aisles = Object.fromEntries(await Promise.all(stores.map(async (s) => [s.id, (await repo.listStoreAisles(s.id)).map((a) => a.aisle)] as const)));
-  return { items, zones, catalog, lots, stores, aisles };
+  return { emergency: e, zones: e.zones, catalog: e.items, lots: e.lots, stores, aisles };
 }
 
 export default function GroceryListScreen() {
   const t = useTokens();
   const today = todayIn();
   const navigation = useNavigation();
-  const { data, error } = useRepoQuery(["grocery", "zones", "catalog", "lots", "stores"], loadHome);
+  const { data, error } = useRepoQuery(["grocery", "zones", "catalog", "lots", "stores", "emergency"], (repo) => loadHome(repo, today), [today]);
   const action = useAction();
   const [storeId, setStoreId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ name: string; itemId: string; merged: boolean; stock: StockMatch[] } | null>(null);
   const [checkingIn, setCheckingIn] = useState<GroceryItemView | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [showSnoozed, setShowSnoozed] = useState(false);
+  const [which, setWhich] = useState<"MAIN" | "BUILD">("MAIN");
+  const [message, setMessage] = useState<string | null>(null);
   const staplesChecked = useRef<string | null>(null);
 
   useEffect(() => {
@@ -81,8 +79,12 @@ export default function GroceryListScreen() {
 
   const stores = data?.stores ?? [];
   const activeStore = stores.find((s) => s.id === storeId) ?? stores[0] ?? null;
-  const open = useMemo(() => (data?.items ?? []).filter((i) => !i.is_checked), [data]);
-  const done = useMemo(() => (data?.items ?? []).filter((i) => i.is_checked), [data]);
+  const hasBuildList = !!data && data.emergency.buildRows.length > 0;
+  const onBuildList = which === "BUILD" && hasBuildList;
+  const items = useMemo(() => (!data ? [] : onBuildList ? data.emergency.buildRows : data.emergency.mainRows), [data, onBuildList]);
+  const open = useMemo(() => items.filter((i) => !i.is_checked && !isSnoozed(i, today)), [items, today]);
+  const snoozed = useMemo(() => items.filter((i) => !i.is_checked && isSnoozed(i, today)), [items, today]);
+  const done = useMemo(() => items.filter((i) => i.is_checked), [items]);
   const groups = useMemo(() => groupGroceryItems(open, activeStore ? data?.aisles[activeStore.id] : []), [open, activeStore, data]);
   const useFirst = useMemo(() => (data ? useFirstList({ lots: data.lots, zones: data.zones, items: data.catalog, today }) : []), [data, today]);
 
@@ -90,23 +92,46 @@ export default function GroceryListScreen() {
 
   const toggle = async (item: GroceryItemView) => {
     const checking = !item.is_checked;
-    await action.run((repo) => repo.updateGroceryItem(item.id, { is_checked: checking }));
-    if (checking) setCheckingIn(item);
+    setMessage(null);
+    await action.run(async (repo) => {
+      await repo.updateGroceryItem(item.id, { is_checked: checking });
+      if (!checking) return undoPurchase(repo, item, today);
+      // Something owned once, like a flashlight, goes on the checklist rather than into stock.
+      const { confirmOnly } = await putAwayDefaults(repo, item, today);
+      if (!confirmOnly) return setCheckingIn(item);
+      await confirmPurchase(repo, item, today);
+      setMessage(`${item.name} is ticked on your emergency checklist.`);
+    });
   };
 
   return (
     <Screen>
-      {useFirst.length > 0 ? <UseFirstCard entries={useFirst} /> : null}
+      {data.emergency.profile.onboarded_on ? <ReadinessLine text={readinessHeadline(data.emergency.readiness)} /> : null}
+      {hasBuildList ? (
+        <Chips
+          label="Which list"
+          value={onBuildList ? "BUILD" : "MAIN"}
+          onChange={setWhich}
+          options={[
+            { value: "MAIN", label: "Groceries" },
+            { value: "BUILD", label: data.emergency.buildList!.name },
+          ]}
+        />
+      ) : null}
+      {useFirst.length > 0 && !onBuildList ? <UseFirstCard entries={useFirst} /> : null}
 
-      <QuickAdd
+      {onBuildList ? null : (
+        <QuickAdd
         suggestions={data.catalog.map((c) => c.name)}
         onAdd={async (name) => {
           const res = await action.run((repo) => addToList(repo, { name }, today));
           if (res) setNotice({ name, itemId: res.item.id, merged: res.merged, stock: res.stock });
-        }}
-      />
+          }}
+        />
+      )}
 
       {notice ? <DuplicateNotice notice={notice} zones={data.zones} onDone={() => setNotice(null)} /> : null}
+      {message ? <Banner icon="shield-checkmark" actions={<Button compact variant="ghost" label="OK" onPress={() => setMessage(null)} />}>{message}</Banner> : null}
       <ErrorText message={action.error} />
 
       {stores.length > 1 ? (
@@ -142,6 +167,30 @@ export default function GroceryListScreen() {
         ))
       )}
 
+      {snoozed.length > 0 ? (
+        <View style={{ gap: 8 }}>
+          <SectionTitle right={<Button compact variant="ghost" label={showSnoozed ? "Hide" : "Show"} onPress={() => setShowSnoozed(!showSnoozed)} />}>Snoozed · {snoozed.length}</SectionTitle>
+          {showSnoozed ? (
+            <Card>
+              {snoozed.map((item, i) => (
+                <View key={item.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <Row style={{ paddingLeft: 16 }}>
+                    <View style={{ flex: 1 }}>
+                      <Body>{item.name}</Body>
+                      <Body small muted>
+                        Back on {formatDate(item.snoozed_until!.slice(0, 10), today)}
+                      </Body>
+                    </View>
+                    <Button compact variant="ghost" label="Bring back" onPress={() => void action.run((repo) => repo.updateGroceryItem(item.id, { snoozed_until: null }))} />
+                  </Row>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+        </View>
+      ) : null}
+
       {done.length > 0 ? (
         <View style={{ gap: 8 }}>
           <SectionTitle
@@ -172,6 +221,20 @@ export default function GroceryListScreen() {
   );
 }
 
+/** SPEC 3.0 readiness banner. */
+function ReadinessLine({ text }: { text: string }) {
+  const t = useTokens();
+  return (
+    <Card style={{ backgroundColor: t.emergencySoft, borderColor: t.emergencySoft }}>
+      <Row onPress={() => router.navigate("/emergency")} label={`${text}. Open Emergency`}>
+        <Ionicons name="shield-checkmark" size={20} color={t.emergency} />
+        <Text style={{ flex: 1, fontSize: 15, fontWeight: "600", color: t.text }}>{text}</Text>
+        <Ionicons name="chevron-forward" size={18} color={t.muted} />
+      </Row>
+    </Card>
+  );
+}
+
 function GroceryRow({ item, onToggle }: { item: GroceryItemView; onToggle: () => void }) {
   const t = useTokens();
   const qty = item.target_qty !== 1 || item.unit ? `${fmtQty(item.target_qty)}${item.unit ? ` ${item.unit}` : ""}` : null;
@@ -181,7 +244,7 @@ function GroceryRow({ item, onToggle }: { item: GroceryItemView; onToggle: () =>
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} onPress={() => router.push(`/item/${item.id}`)} style={{ flex: 1, gap: 4, paddingVertical: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
           <Text style={{ fontSize: 17, color: item.is_checked ? t.faint : t.text, textDecorationLine: item.is_checked ? "line-through" : "none", flexShrink: 1 }}>{item.name}</Text>
-          {qty ? <Text style={{ fontSize: 15, color: t.muted }}>× {qty}</Text> : null}
+          {qty ? <Text style={{ fontSize: 15, color: t.muted, flexShrink: 0 }}>× {qty}</Text> : null}
         </View>
         {item.is_checked ? null : <ReasonBadges reasons={item.reasons} />}
       </Pressable>
@@ -300,17 +363,34 @@ function UseFirstCard({ entries }: { entries: ReturnType<typeof useFirstList> })
 function CheckInSheet({ item, onClose }: { item: GroceryItemView; onClose: () => void }) {
   const today = todayIn();
   const action = useAction();
-  const { data } = useRepoQuery(["zones", "catalog"], (repo) => checkInDefaults(repo, item, today), [item.id]);
+  const { data } = useRepoQuery(["zones", "catalog"], (repo) => putAwayDefaults(repo, item, today), [item.id]);
+  const [oldLots, setOldLots] = useState<Lot[] | null>(null);
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [qty, setQty] = useState<number | null>(null);
-  const [category, setCategory] = useState<string>("other");
+  const [pickedCategory, setCategory] = useState<string | null>(null);
+  const category = pickedCategory ?? data?.newItem?.category ?? "other";
   const [date, setDate] = useState<{ date_value: string | null; date_type: DateType } | null>(null);
   const [dateTouched, setDateTouched] = useState(false);
 
   const zone = zoneId ?? data?.zone?.id ?? null;
   const amount = qty ?? data?.qty ?? 1;
   const isNew = data && !data.catalog;
-  const when = date ?? (data ? { date_value: data.date_value, date_type: data.date_type } : null);
+  const when = date ?? (data ? (isNew ? defaultDateFor({ category }, today) : { date_value: data.date_value, date_type: data.date_type }) : null);
+  const pickedTier = data?.zones.find((z) => z.id === zone)?.tier;
+
+  if (oldLots) {
+    const n = oldLots.reduce((sum, l) => sum + l.qty_packages, 0);
+    return (
+      <Sheet visible onClose={onClose} title="Use up the old ones">
+        <Body>
+          The new stock is put away. Move the older {item.name} ({fmtQty(n)}) to the pantry to use up?
+        </Body>
+        <ErrorText message={action.error} />
+        <Button label="Move to pantry" busy={action.busy} onPress={() => void action.run((repo) => moveToDaily(repo, oldLots)).then((z) => z && onClose())} />
+        <Button label="Leave them" variant="ghost" onPress={onClose} />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet visible onClose={onClose} title={`Put away ${item.name}?`}>
@@ -322,7 +402,12 @@ function CheckInSheet({ item, onClose }: { item: GroceryItemView; onClose: () =>
         <>
           <SectionTitle>Where</SectionTitle>
           <ZonePicker zones={data.zones} value={zone} onChange={setZoneId} />
-          {isNew ? (
+          {data.gapKey && pickedTier && pickedTier !== "EMERGENCY_KIT" && !(pickedTier === "LONG_TERM" && !data.entry) ? (
+            <Body small muted>
+              It only counts toward your emergency supplies in {data.entry ? "an emergency zone" : "a storage or emergency zone"}.
+            </Body>
+          ) : null}
+          {isNew && !data.newItem ? (
             <>
               <SectionTitle>What kind of item</SectionTitle>
               <Chips
@@ -359,8 +444,8 @@ function CheckInSheet({ item, onClose }: { item: GroceryItemView; onClose: () =>
             disabled={!zone || !when}
             onPress={() =>
               void action
-                .run((repo) => checkIn(repo, item, { zone_id: zone!, qty: amount, date_value: when!.date_value, date_type: when!.date_type, category }))
-                .then((lot) => lot && onClose())
+                .run((repo) => putAway(repo, item, { zone_id: zone!, qty: amount, date_value: when!.date_value, date_type: when!.date_type, category }, today))
+                .then((r) => r && (r.oldLots.length ? setOldLots(r.oldLots) : onClose()))
             }
           />
           <Button label="Not now" variant="ghost" onPress={onClose} />

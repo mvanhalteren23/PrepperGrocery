@@ -230,7 +230,7 @@ export function Chips<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
+            aria-checked={on}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
             style={({ pressed }) => [
@@ -270,7 +270,7 @@ export function Checkbox({ checked, onToggle, label }: { checked: boolean; onTog
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       hitSlop={10}
       onPress={onToggle}
