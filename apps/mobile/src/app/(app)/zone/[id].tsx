@@ -66,6 +66,7 @@ export default function ZoneScreen() {
       )}
       <ErrorText message={action.error} />
       <Button label="Add stock" icon="add" onPress={() => setAdding(true)} />
+      <Button label="Scan items into here" icon="barcode-outline" variant="secondary" onPress={() => router.push({ pathname: "/scan", params: { zone: zone.id } })} />
       <AddStockSheet visible={adding} onClose={() => setAdding(false)} zoneId={zone.id} items={data.items} />
       {selected ? <LotSheet entry={selected} zones={data.zones} onClose={() => setSelected(null)} /> : null}
       {editing ? (

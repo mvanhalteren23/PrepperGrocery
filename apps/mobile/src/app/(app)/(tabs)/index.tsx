@@ -9,11 +9,12 @@
  */
 import type { DateType, GroceryItemView, HouseholdRepository, Lot } from "@pantry/contracts";
 import { STORE_TYPE_LABEL, dateLabel, defaultDateFor, groupGroceryItems, isSnoozed, readinessHeadline, stockBannerText, todayIn, useFirstList, type StockMatch } from "@pantry/core";
-import { addDueStaples, addToList, confirmPurchase, loadEmergency, moveStock, moveToDaily, putAway, putAwayDefaults, undoPurchase } from "@pantry/sync";
+import { addDueStaples, addToList, confirmPurchase, loadEmergency, moveStock, putAway, putAwayDefaults, undoPurchase } from "@pantry/sync";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
+import { OldStockSheet } from "@/components/OldStockSheet";
 import { CATEGORY_OPTIONS, DateField, ReasonBadges, formatDate, ZonePicker } from "@/components/pantry";
 import {
   Badge,
@@ -129,6 +130,10 @@ export default function GroceryListScreen() {
           }}
         />
       )}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button compact variant="secondary" icon="barcode-outline" label="Scan items" onPress={() => router.push("/scan")} />
+        <Button compact variant="secondary" icon="receipt-outline" label="Read a receipt" onPress={() => router.push("/receipt")} />
+      </View>
 
       {notice ? <DuplicateNotice notice={notice} zones={data.zones} onDone={() => setNotice(null)} /> : null}
       {message ? <Banner icon="shield-checkmark" actions={<Button compact variant="ghost" label="OK" onPress={() => setMessage(null)} />}>{message}</Banner> : null}
@@ -378,19 +383,7 @@ function CheckInSheet({ item, onClose }: { item: GroceryItemView; onClose: () =>
   const when = date ?? (data ? (isNew ? defaultDateFor({ category }, today) : { date_value: data.date_value, date_type: data.date_type }) : null);
   const pickedTier = data?.zones.find((z) => z.id === zone)?.tier;
 
-  if (oldLots) {
-    const n = oldLots.reduce((sum, l) => sum + l.qty_packages, 0);
-    return (
-      <Sheet visible onClose={onClose} title="Use up the old ones">
-        <Body>
-          The new stock is put away. Move the older {item.name} ({fmtQty(n)}) to the pantry to use up?
-        </Body>
-        <ErrorText message={action.error} />
-        <Button label="Move to pantry" busy={action.busy} onPress={() => void action.run((repo) => moveToDaily(repo, oldLots)).then((z) => z && onClose())} />
-        <Button label="Leave them" variant="ghost" onPress={onClose} />
-      </Sheet>
-    );
-  }
+  if (oldLots) return <OldStockSheet name={item.name} lots={oldLots} onClose={onClose} />;
 
   return (
     <Sheet visible onClose={onClose} title={`Put away ${item.name}?`}>

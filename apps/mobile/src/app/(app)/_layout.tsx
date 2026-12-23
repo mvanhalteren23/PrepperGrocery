@@ -27,6 +27,8 @@ export default function AppLayout() {
         <Stack.Screen name="staples" options={{ title: "Staples" }} />
         <Stack.Screen name="use-first" options={{ title: "Use first" }} />
         <Stack.Screen name="emergency-setup" options={{ title: "Emergency setup" }} />
+        <Stack.Screen name="scan" options={{ title: "Scan items" }} />
+        <Stack.Screen name="receipt" options={{ title: "Read a receipt" }} />
         <Stack.Screen name="checklist" options={{ title: "Emergency checklist" }} />
       </Stack>
     </DataProvider>
