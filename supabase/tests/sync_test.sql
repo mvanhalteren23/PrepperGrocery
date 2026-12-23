@@ -227,6 +227,15 @@ select test.push(jsonb_build_array(jsonb_build_object('op', 'patch', 'client_op_
   'table', 'emergency_profiles', 'row_id', :'h', 'hlc', test.hlc(1300, 'naomi'), 'field', 'target_days', 'value', 14))) \gset
 select test.assert((select target_days from public.emergency_profiles where household_id = :'h') = 14, 'emergency profile patches by household id');
 
+-- Phase 2: setup and bundle schedule fields
+select test.assert((select onboarded_on is null and bundle_interval_days = 7 and last_bundle_on is null from public.emergency_profiles where household_id = :'h'), 'a new household has not been set up for emergencies yet');
+select test.push(jsonb_build_array(
+  jsonb_build_object('op', 'patch', 'client_op_id', 'dddddddd-0000-4000-8000-000000000007', 'household_id', :'h',
+    'table', 'emergency_profiles', 'row_id', :'h', 'hlc', test.hlc(1301, 'naomi'), 'field', 'onboarded_on', 'value', '2026-12-23'),
+  jsonb_build_object('op', 'patch', 'client_op_id', 'dddddddd-0000-4000-8000-000000000008', 'household_id', :'h',
+    'table', 'emergency_profiles', 'row_id', :'h', 'hlc', test.hlc(1302, 'naomi'), 'field', 'pet_weights_kg', 'value', jsonb_build_array(20, 4.5)))) \gset
+select test.assert((select onboarded_on = '2026-12-23' and pet_weights_kg = '{20,4.5}' from public.emergency_profiles where household_id = :'h'), 'setup date and pet weights sync');
+
 -- ---------------------------------------------------------------- sync_pull
 select set_config('request.jwt.claim.sub', :'V', false);
 select public.sync_pull(0, 500) as p \gset

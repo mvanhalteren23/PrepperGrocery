@@ -14,6 +14,14 @@ Format:
 
 ---
 
+## 2026-12-23 — Phase 2 emergency schema
+- Decision:
+  - `emergency_profiles` gains `onboarded_on` (the server creates a default profile with every household, so a row alone doesn't mean the setup questions were answered), `bundle_interval_days` (7 or 14) and `last_bundle_on` (shared, so two phones never add the same bundle twice).
+  - Checklist rows are an **overlay** on the bundled presets: a row is stored only once the household confirms, links, skips or adds an item. `required_qty = 0` means "we don't need this". Row ids for preset items and notification states are derived from their natural key, so both phones edit the same row.
+- Why: SPEC 3.4.0 describes the behaviour but Section 4 had no columns for it.
+- Spec sections affected: 3.4.0, 3.4.3, 4
+- Decided by: Claude
+
 ## 2026-12-23 — Phase 1 screens
 - Decision:
   - **Development mode** (`EXPO_PUBLIC_DEV_DATA=memory`): skips sign-in and runs on an in-memory sample household (`packages/sync/devSeed.ts`). Nothing is saved or synced. Never set it in an install for real use.
