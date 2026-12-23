@@ -3,7 +3,7 @@
  * the PantryRepository interface, so they behave the same on the in-memory and the
  * real data layer, and they're tested here rather than in screens.
  */
-import { normalizeItemName, type CatalogItem, type DateType, type GroceryItemView, type GroceryReason, type Lot, type PantryRepository, type StoreType, type Zone } from "@pantry/contracts";
+import { normalizeItemName, type AddGroceryResult, type CatalogItem, type DateType, type GroceryItemView, type GroceryReason, type Lot, type NewCatalogItem, type NewGroceryItem, type PantryRepository, type StoreType, type Zone } from "@pantry/contracts";
 import { defaultDateFor, dueStaples, findMatchingLot, findUsableStock, type StockMatch } from "@pantry/core";
 
 const FRIDGE_CATEGORIES = new Set(["dairy", "produce", "protein"]);
@@ -55,33 +55,29 @@ export async function addToList(
 ): Promise<AddToListResult> {
   const name = input.name.trim();
   if (!name) throw new Error("Enter an item name.");
-  const known = input.catalog_item_id ? null : await findCatalogItemByName(repo, name);
-  const catalogId = input.catalog_item_id ?? known?.id ?? null;
   const list = await repo.getMainList();
+  const { item: result, merged } = await addLinked(repo, { ...input, name, list_id: list.id });
+  const [lots, zones, items] = await Promise.all([repo.listLots(), repo.listZones(), repo.listCatalogItems()]);
+  const stock = findUsableStock({ query: { catalog_item_id: result.catalog_item_id, name }, lots, zones, items, today });
+  return { item: result, merged, stock };
+}
+
+/** Add a row linked to the catalog item of the same name, if there is one. */
+export async function addLinked(repo: PantryRepository, input: NewGroceryItem): Promise<AddGroceryResult> {
+  const { name, list_id } = input;
+  const catalogId = input.catalog_item_id ?? (await findCatalogItemByName(repo, name))?.id ?? null;
   // A row already on the list with the same name but no catalog link is the same item:
   // add by name so it merges, then link it.
   const key = normalizeItemName(name);
   const unlinkedTwin = catalogId
-    ? (await repo.listGroceryItems(list.id)).find((g) => !g.catalog_item_id && normalizeItemName(g.name) === key)
+    ? (await repo.listGroceryItems(list_id)).find((g) => !g.catalog_item_id && normalizeItemName(g.name) === key)
     : undefined;
-  const { item, merged } = await repo.addGroceryItem({
-    list_id: list.id,
-    name,
-    catalog_item_id: unlinkedTwin ? null : catalogId,
-    target_qty: input.target_qty,
-    unit: input.unit ?? null,
-    store_type: input.store_type,
-    aisle: input.aisle ?? null,
-    reasons: input.reasons,
-  });
-  let result = item;
+  const { item, merged } = await repo.addGroceryItem({ ...input, catalog_item_id: unlinkedTwin ? null : catalogId });
   if (unlinkedTwin && catalogId && !item.catalog_item_id) {
     await repo.updateGroceryItem(item.id, { catalog_item_id: catalogId });
-    result = { ...item, catalog_item_id: catalogId };
+    return { item: { ...item, catalog_item_id: catalogId }, merged };
   }
-  const [lots, zones, items] = await Promise.all([repo.listLots(), repo.listZones(), repo.listCatalogItems()]);
-  const stock = findUsableStock({ query: { catalog_item_id: result.catalog_item_id, name }, lots, zones, items, today });
-  return { item: result, merged, stock };
+  return { item, merged };
 }
 
 export interface CheckInOptions {
@@ -91,14 +87,19 @@ export interface CheckInOptions {
   date_type: DateType;
   /** Category for an item that isn't in the catalog yet. */
   category?: string;
+  /** Other details for an item that isn't in the catalog yet. */
+  newItem?: Pick<NewCatalogItem, "package_size" | "package_unit">;
+  /** Stock this item instead of the one the list row names. */
+  catalog_item_id?: string | null;
 }
 
 /** Put a bought grocery item into inventory (SPEC 3.0 one-tap check-in): an ADD event, never a direct quantity write. */
 export async function checkIn(repo: PantryRepository, groceryItem: GroceryItemView, opts: CheckInOptions): Promise<Lot> {
   if (!(opts.qty > 0)) throw new Error("Quantity must be more than zero.");
-  let catalog = groceryItem.catalog_item_id ? (await repo.listCatalogItems()).find((c) => c.id === groceryItem.catalog_item_id) ?? null : null;
+  const linked = opts.catalog_item_id ?? groceryItem.catalog_item_id;
+  let catalog = linked ? ((await repo.listCatalogItems()).find((c) => c.id === linked) ?? null) : null;
   catalog ??= await findCatalogItemByName(repo, groceryItem.name);
-  catalog ??= await repo.createCatalogItem({ name: groceryItem.name, category: opts.category ?? "other", default_zone_id: opts.zone_id });
+  catalog ??= await repo.createCatalogItem({ name: groceryItem.name, category: opts.category ?? "other", default_zone_id: opts.zone_id, ...opts.newItem });
   if (groceryItem.catalog_item_id !== catalog.id) await repo.updateGroceryItem(groceryItem.id, { catalog_item_id: catalog.id });
   if (!catalog.default_zone_id) await repo.updateCatalogItem(catalog.id, { default_zone_id: opts.zone_id });
   const lot = await lotFor(repo, { catalog_item_id: catalog.id, zone_id: opts.zone_id, date_value: opts.date_value, date_type: opts.date_type });

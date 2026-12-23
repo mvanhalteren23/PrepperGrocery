@@ -6,7 +6,7 @@ import { createMemoryRepository, seedDevHousehold } from "./devSeed";
 const TODAY = "2026-12-23";
 
 describe("development seed (#10)", () => {
-  it("produces a household that exercises every Phase 1 screen", async () => {
+  it("produces a household that exercises every screen", async () => {
     const repo = await createMemoryRepository(randomUUID);
     await seedDevHousehold(repo, TODAY);
     const [zones, items, lots, list] = await Promise.all([repo.listZones(), repo.listCatalogItems(), repo.listLots(), repo.getMainList()]);
@@ -38,7 +38,7 @@ describe("development seed (#10)", () => {
     expect(due.map((d) => d.why).sort()).toEqual(["BELOW_PAR", "INTERVAL"]);
 
     const groceries = await repo.listGroceryItems(list.id);
-    expect(groceries.map((g) => g.name).sort()).toEqual(["AA batteries", "Bananas", "Bottled water (4 L)", "Bread", "Cheddar"]);
-    expect(groceries.filter((g) => g.reasons.includes("EMERGENCY_BUILD"))).toHaveLength(2);
+    expect(groceries.map((g) => g.name).sort()).toEqual(["Bananas", "Bread", "Cheddar"]);
+    expect((await repo.getEmergencyProfile()).onboarded_on).toBeNull(); // emergency setup is still to do
   });
 });

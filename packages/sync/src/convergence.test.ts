@@ -11,6 +11,8 @@ import { SyncEngine, isVisible } from "./engine";
 import { MemoryStore } from "./memoryStore";
 import { nodeSqliteDriver } from "./nodeSqlite";
 import { SqliteStore } from "./sqliteStore";
+import { EngineRepository } from "./repository";
+import { loadEmergency, runEmergencyPlan, saveEmergencyProfile, confirmEntry, setEntryNeeded, snoozeReminder } from "./emergencyActions";
 import { makeHousehold, makePool, pgTransport } from "./pgHarness";
 import type { LocalRow, LocalStore } from "./types";
 
@@ -190,6 +192,60 @@ describe.skipIf(!URL).each(STORES)("two devices converge against Postgres — %s
     expect((await matt.engine.rejectedOps())[0]!.reason).toMatch(/not writable/);
     expect((await matt.engine.getRow("storage_zones", zone))!.values.server_seq).toBeUndefined();
   }, 30_000);
+
+  it("emergency setup, checklist, drip items and swaps made offline on both phones converge", async () => {
+    const TODAY = "2026-12-23";
+    for (const order of ["matt-first", "naomi-first"] as const) {
+      const { household, time, matt, naomi } = await makeDevices(makeStore);
+      await settle(matt.engine, naomi.engine);
+      const m = new EngineRepository(matt.engine, randomUUID);
+      const n = new EngineRepository(naomi.engine, randomUUID);
+      expect((await m.getEmergencyProfile()).onboarded_on).toBeNull(); // the server's default row isn't "set up"
+      await saveEmergencyProfile(m, { adults: 2, children: 1, pet_weights_kg: [20, 4.5], build_pace: "ONE_BIG_BUY" }, TODAY);
+      const bin = await m.createZone({ name: "Bin", tier: "EMERGENCY_KIT" });
+      const beans = await m.createCatalogItem({ name: "Beans", category: "canned" });
+      const lot = await m.createLot({ catalog_item_id: beans.id, zone_id: bin.id, date_value: "2027-01-10", date_type: "BEST_BEFORE", initial_qty: 3 });
+      await settle(matt.engine, naomi.engine);
+      expect(await n.getEmergencyProfile()).toEqual(await m.getEmergencyProfile());
+
+      matt.transport.online = naomi.transport.online = false;
+      const entry = async (r: EngineRepository, key: string) => (await loadEmergency(r, TODAY)).checklist.find((e) => e.key === key)!;
+      time.advance();
+      await setEntryNeeded(n, await entry(n, "HOME:radio"), false, TODAY); // Naomi: we don't need a radio
+      await confirmEntry(n, await entry(n, "HOME:whistle"), true, TODAY);
+      time.advance();
+      await confirmEntry(m, await entry(m, "HOME:whistle"), true, TODAY); // same item, same row
+      await confirmEntry(m, await entry(m, "HOME:radio"), true, TODAY); // Matt ticks the radio, not knowing
+      await snoozeReminder(m, "rotate", "x", 7, TODAY);
+      await snoozeReminder(n, "rotate", "x", 30, TODAY);
+      await m.updateEmergencyProfile({ build_pace: "DRIP" });
+      await n.updateEmergencyProfile({ build_pace: "DRIP", target_days: 14 });
+      await runEmergencyPlan(m, TODAY); // both phones fill the drip slots and add the beans replacement
+      await runEmergencyPlan(n, TODAY);
+      await m.ensureBuildList();
+      await n.ensureBuildList();
+      matt.transport.online = naomi.transport.online = true;
+      if (order === "matt-first") await settle(matt.engine, naomi.engine);
+      else await settle(naomi.engine, matt.engine);
+
+      expect(await matt.engine.rejectedOps(), order).toEqual([]);
+      expect(await naomi.engine.rejectedOps(), order).toEqual([]);
+      const view = async (r: EngineRepository) => {
+        const s = await loadEmergency(r, TODAY);
+        return { profile: s.profile, checklist: s.checklist, readiness: s.readiness, swaps: s.swaps, states: s.states, build: s.buildList, list: s.mainRows.map((x) => [x.id, x.name, x.target_qty, x.reasons]).sort() };
+      };
+      const [vm, vn] = [await view(m), await view(n)];
+      expect(vm, order).toEqual(vn);
+      expect(vm.profile).toMatchObject({ target_days: 14, build_pace: "DRIP", pet_weights_kg: [20, 4.5] });
+      expect(vm.checklist.find((e) => e.key === "HOME:radio")).toMatchObject({ needed: false });
+      expect(vm.checklist.find((e) => e.key === "HOME:whistle")).toMatchObject({ satisfied: true });
+      expect(vm.list.map((x) => x[1]).sort(), "no doubled drip items").toEqual(["Beans", "Drinking water (4 L jug)", "Manual can opener"]);
+      expect(vm.swaps).toEqual([{ lot_id: lot.id, list_item_id: vm.list.find((x) => x[1] === "Beans")![0], state: "ON_LIST" }]);
+      expect(vm.states).toHaveLength(1);
+      const { rows } = await pool!.query("select count(*)::int as c from public.emergency_checklist_items where household_id = $1", [household]);
+      expect(rows[0].c).toBe(2);
+    }
+  }, 60_000);
 
   it("random offline histories converge on both devices and the server", async () => {
     type Action =

@@ -81,7 +81,7 @@ export interface EmergencyRepository {
 
   listChecklistRows(): Promise<ChecklistRow[]>;
   /** Store state for a preset item, creating its row the first time. */
-  savePresetItem(item: Pick<ChecklistRow, "kit_type" | "category" | "item_type" | "store_type" | "label" | "required_qty"> & { preset_item_key: string }, patch: ChecklistPatch): Promise<void>;
+  savePresetItem(item: Pick<ChecklistRow, "kit_type" | "category" | "item_type" | "store_type" | "label"> & { preset_item_key: string }, patch: ChecklistPatch): Promise<void>;
   createChecklistItem(input: Omit<ChecklistRow, "id" | "preset_item_key">): Promise<ChecklistRow>;
   updateChecklistItem(id: string, patch: ChecklistPatch): Promise<void>;
   deleteChecklistItem(id: string): Promise<void>;

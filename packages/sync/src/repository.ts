@@ -1,5 +1,5 @@
 /**
- * PantryRepository on top of the SyncEngine (SPEC 10.3, contracts/repository.ts).
+ * PantryRepository and EmergencyRepository on top of the SyncEngine (SPEC 10.3, contracts/repository.ts).
  *
  * The same class serves both data layers:
  *  - real:      SyncEngine(SqliteStore, SupabaseTransport)   — Lane A, issue #7
@@ -11,26 +11,31 @@ import {
   type AddGroceryResult,
   type CatalogItem,
   type ChangeTopic,
+  type ChecklistPatch,
+  type ChecklistRow,
   type ConsumeResult,
+  type EmergencyProfile,
   type EventSource,
   type GroceryItemPatch,
   type GroceryItemView,
   type GroceryList,
   type GroceryReason,
+  type HouseholdRepository,
   type Lot,
+  type LotSwap,
   type NewCatalogItem,
   type NewEvent,
   type NewGroceryItem,
   type NewLot,
   type NewZone,
-  type PantryRepository,
+  type NotificationState,
   type Staple,
   type Store,
   type StoreAisle,
   type Zone,
 } from "@pantry/contracts";
-import { decodeHlc, planFifoTake, planGroceryAdd, unionReasons, type GroceryCandidate } from "@pantry/core";
-import type { SyncEngine } from "./engine";
+import { decodeHlc, planFifoTake, planGroceryAdd, unionReasons, uuidV5, type GroceryCandidate } from "@pantry/core";
+import { isVisible, type SyncEngine } from "./engine";
 import type { LocalRow, SyncTransport } from "./types";
 
 const TOPIC_OF: Record<string, ChangeTopic | undefined> = {
@@ -43,6 +48,9 @@ const TOPIC_OF: Record<string, ChangeTopic | undefined> = {
   staples: "staples",
   stores: "stores",
   store_aisles: "stores",
+  emergency_profiles: "emergency",
+  emergency_checklist_items: "emergency",
+  notification_states: "notifications",
 };
 
 export function topicsFor(tables: ReadonlySet<string>): Set<ChangeTopic> {
@@ -98,6 +106,23 @@ function toCatalog(r: LocalRow): CatalogItem {
   };
 }
 
+function toChecklistRow(r: LocalRow): ChecklistRow {
+  const v = r.values;
+  return {
+    id: r.id,
+    preset_item_key: str(v.preset_item_key),
+    kit_type: (v.kit_type as ChecklistRow["kit_type"]) ?? "HOME",
+    category: v.category as ChecklistRow["category"],
+    item_type: v.item_type as ChecklistRow["item_type"],
+    catalog_item_id: str(v.catalog_item_id),
+    required_qty: num(v.required_qty) ?? 1,
+    is_confirmed: v.is_confirmed === true,
+    next_review_date: str(v.next_review_date)?.slice(0, 10) ?? null,
+    store_type: (v.store_type as ChecklistRow["store_type"]) ?? "OTHER",
+    label: String(v.label),
+  };
+}
+
 function toGroceryView(r: LocalRow): GroceryItemView {
   const v = r.values;
   return {
@@ -120,7 +145,7 @@ function toGroceryView(r: LocalRow): GroceryItemView {
   };
 }
 
-export class EngineRepository implements PantryRepository {
+export class EngineRepository implements HouseholdRepository {
   private listeners = new Set<(topics: ReadonlySet<ChangeTopic>) => void>();
 
   constructor(
@@ -327,6 +352,8 @@ export class EngineRepository implements PantryRepository {
       const keeper = existing.find((e) => e.id === plan.keeper_id)!;
       if (plan.target_qty !== keeper.target_qty) await this.engine.patch("grocery_list_items", keeper.id, "target_qty", plan.target_qty);
       if (plan.reasons.join() !== [...keeper.reasons].join()) await this.engine.patch("grocery_list_items", keeper.id, "reasons", plan.reasons);
+      // Asking for something again brings it back from a snooze.
+      if ((await this.engine.getRow("grocery_list_items", keeper.id))?.values.snoozed_until) await this.engine.patch("grocery_list_items", keeper.id, "snoozed_until", null);
       const row = await this.engine.getRow("grocery_list_items", keeper.id);
       return { item: toGroceryView(row!), merged: true };
     }
@@ -384,7 +411,115 @@ export class EngineRepository implements PantryRepository {
     }
   }
 
+  // ------------------------------------------------------------------ emergency (SPEC 3.4)
+
+  /** Defaults match the emergency_profiles table, which gives every new household a row. */
+  async getEmergencyProfile(): Promise<EmergencyProfile> {
+    const v = (await this.engine.getRow("emergency_profiles", this.engine.householdId))?.values ?? {};
+    return {
+      region_code: str(v.region_code) ?? "CA-BC",
+      target_days: num(v.target_days) ?? 7,
+      build_pace: (v.build_pace as EmergencyProfile["build_pace"]) ?? "DRIP",
+      drip_items_on_list: num(v.drip_items_on_list) ?? 2,
+      target_completion_date: str(v.target_completion_date)?.slice(0, 10) ?? null,
+      budget_per_bundle_cents: num(v.budget_per_bundle_cents),
+      adults: num(v.adults) ?? 1,
+      children: num(v.children) ?? 0,
+      infants: num(v.infants) ?? 0,
+      pet_weights_kg: Array.isArray(v.pet_weights_kg) ? v.pet_weights_kg.map(Number) : [],
+      heat_multiplier: num(v.heat_multiplier) === 2 ? 2 : 1,
+      daily_kcal_target: num(v.daily_kcal_target),
+      include_daily_pantry: v.include_daily_pantry === true,
+      paused: v.paused === true,
+      onboarded_on: str(v.onboarded_on)?.slice(0, 10) ?? null,
+      bundle_interval_days: num(v.bundle_interval_days) === 14 ? 14 : 7,
+      last_bundle_on: str(v.last_bundle_on)?.slice(0, 10) ?? null,
+    };
+  }
+
+  async updateEmergencyProfile(patch: Partial<EmergencyProfile>): Promise<void> {
+    await this.upsert("emergency_profiles", this.engine.householdId, {}, patch);
+  }
+
+  async listChecklistRows(): Promise<ChecklistRow[]> {
+    return (await this.engine.listVisible("emergency_checklist_items")).map(toChecklistRow);
+  }
+
+  async savePresetItem(item: Parameters<HouseholdRepository["savePresetItem"]>[0], patch: ChecklistPatch): Promise<void> {
+    const { preset_item_key, kit_type, category, item_type, store_type, label } = item;
+    const id = uuidV5(`checklist:${kit_type}:${preset_item_key}`, this.engine.householdId);
+    // required_qty is left to its default (1): it only matters when someone sets it to 0, and
+    // sending it here could undo the other phone's "we don't need this".
+    await this.upsert("emergency_checklist_items", id, { preset_item_key, kit_type, category, item_type, store_type, label }, patch);
+  }
+
+  async createChecklistItem(input: Omit<ChecklistRow, "id" | "preset_item_key">): Promise<ChecklistRow> {
+    const id = this.newId();
+    await this.engine.create("emergency_checklist_items", id, { ...input });
+    return { id, preset_item_key: null, ...input };
+  }
+
+  async updateChecklistItem(id: string, patch: ChecklistPatch): Promise<void> {
+    await this.patchFields("emergency_checklist_items", id, patch);
+  }
+
+  async deleteChecklistItem(id: string): Promise<void> {
+    await this.engine.remove("emergency_checklist_items", id);
+  }
+
+  async getBuildList(): Promise<GroceryList | null> {
+    const l = (await this.engine.listVisible("grocery_lists")).find((r) => r.values.kind === "EMERGENCY_BUILD");
+    return l ? { id: l.id, name: String(l.values.name), kind: "EMERGENCY_BUILD" } : null;
+  }
+
+  async ensureBuildList(): Promise<GroceryList> {
+    const existing = await this.getBuildList();
+    if (existing) return existing;
+    const id = uuidV5("list:emergency-build", this.engine.householdId);
+    await this.engine.create("grocery_lists", id, { name: "Emergency kit build", kind: "EMERGENCY_BUILD" });
+    return { id, name: "Emergency kit build", kind: "EMERGENCY_BUILD" };
+  }
+
+  async listLotSwaps(): Promise<LotSwap[]> {
+    const out: LotSwap[] = [];
+    for (const lot of await this.engine.listVisible("inventory_lots")) {
+      const ref = str(lot.values.swap_pending_for_list_item_id);
+      if (!ref) continue;
+      let row = await this.engine.getRow("grocery_list_items", ref);
+      // A row merged as a duplicate points at the one that was kept.
+      const kept = str(row?.values.merged_into_id);
+      if (kept) row = await this.engine.getRow("grocery_list_items", kept);
+      if (!row) continue;
+      out.push({ lot_id: lot.id, list_item_id: row.id, state: row.values.is_checked === true ? "BOUGHT" : isVisible(row) ? "ON_LIST" : "REMOVED" });
+    }
+    return out;
+  }
+
+  async setLotSwap(lot_id: string, list_item_id: string | null): Promise<void> {
+    await this.patchFields("inventory_lots", lot_id, { swap_pending_for_list_item_id: list_item_id });
+  }
+
+  async listNotificationStates(): Promise<NotificationState[]> {
+    return (await this.engine.listVisible("notification_states")).map((r) => ({
+      rule_key: String(r.values.rule_key),
+      lot_key: str(r.values.lot_key) ?? "",
+      status: (r.values.status as NotificationState["status"]) ?? "OPEN",
+      snoozed_until: str(r.values.snoozed_until),
+    }));
+  }
+
+  async setNotificationState({ rule_key, lot_key, status, snoozed_until }: NotificationState): Promise<void> {
+    const id = uuidV5(`notification:${rule_key}:${lot_key}`, this.engine.householdId);
+    await this.upsert("notification_states", id, { rule_key, lot_key }, { status, snoozed_until });
+  }
+
   // ------------------------------------------------------------------ helpers
+
+  /** Patch a row whose id is known in advance, creating it the first time. */
+  private async upsert(table: Parameters<SyncEngine["patch"]>[0], id: string, identity: Record<string, unknown>, patch: Record<string, unknown>): Promise<void> {
+    if (await this.engine.getRow(table, id)) return this.patchFields(table, id, patch);
+    await this.engine.create(table, id, { ...identity, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) });
+  }
 
   private async patchFields(table: Parameters<SyncEngine["patch"]>[0], id: string, patch: Record<string, unknown>): Promise<void> {
     const row = await this.engine.getRow(table, id);

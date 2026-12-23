@@ -1,7 +1,7 @@
 /**
  * Sample household for development mode (issue #10): a few zones, items with dates
  * relative to today, a grocery list and a store with aisles — enough to see every
- * Phase 1 screen in a realistic state without signing in.
+ * screen in a realistic state without signing in.
  */
 import type { PantryRepository } from "@pantry/contracts";
 import { HlcClock, addDays } from "@pantry/core";
@@ -26,6 +26,7 @@ export async function createMemoryRepository(newId: () => string): Promise<Engin
   });
   const repo = new EngineRepository(engine, newId);
   await engine.create("grocery_lists", newId(), { name: "Groceries", kind: "MAIN" });
+  await engine.create("emergency_profiles", DEV_HOUSEHOLD_ID, { region_code: "CA-BC", target_days: 7 });
   return repo;
 }
 
@@ -35,7 +36,7 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
   const pantry = await repo.createZone({ name: "Kitchen pantry", tier: "DAILY_PANTRY", sort_order: 1 });
   const freezer = await repo.createZone({ name: "Freezer", tier: "FREEZER", sort_order: 2 });
   const basement = await repo.createZone({ name: "Basement shelf", tier: "LONG_TERM", sort_order: 3 });
-  await repo.createZone({ name: "Emergency bin", tier: "EMERGENCY_KIT", sort_order: 4 });
+  const bin = await repo.createZone({ name: "Emergency bin", tier: "EMERGENCY_KIT", sort_order: 4 });
 
   const item = (name: string, category: string, extra: Record<string, unknown> = {}) =>
     repo.createCatalogItem({ name, category, package_unit: "count", default_zone_id: null, ...extra });
@@ -46,6 +47,8 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
   const rice = await item("Rice", "dry_goods", { default_zone_id: pantry.id });
   const peas = await item("Frozen peas", "produce", { default_zone_id: freezer.id, shelf_life_days_default: 240 });
   const eggs = await item("Eggs", "protein", { default_zone_id: fridge.id, shelf_life_days_default: 28 });
+  const chickpeas = await item("Chickpeas", "canned", { default_zone_id: bin.id });
+  const jugs = await item("Water jugs (4 L)", "water", { default_zone_id: bin.id, package_size: 4000, package_unit: "ml" });
   await item("Bananas", "produce");
   await item("Bread", "dry_goods", { shelf_life_days_default: 6 });
 
@@ -62,9 +65,12 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
   await lot(spinach.id, fridge.id, -1, 1);
   await lot(eggs.id, fridge.id, 12, 1);
   await lot(beans.id, pantry.id, 300, 1);
-  await lot(beans.id, basement.id, 45, 2);
+  await lot(beans.id, basement.id, 120, 2);
   await lot(rice.id, pantry.id, 9, 1);
   await lot(peas.id, freezer.id, 120, 2);
+  // Emergency stock: some water, and cans close enough to their date to be rotated.
+  await lot(jugs.id, bin.id, 300, 6);
+  await lot(chickpeas.id, bin.id, 40, 4);
 
   await repo.createStaple({ catalog_item_id: milk.id, interval_days: null, add_when_below_par: true });
   await repo.createStaple({ catalog_item_id: eggs.id, interval_days: 7, add_when_below_par: false });
@@ -76,6 +82,4 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
   await repo.addGroceryItem({ list_id: list.id, name: "Bananas", aisle: "Produce" });
   await repo.addGroceryItem({ list_id: list.id, name: "Bread", aisle: "Bakery" });
   await repo.addGroceryItem({ list_id: list.id, name: "Cheddar", aisle: "Dairy" });
-  await repo.addGroceryItem({ list_id: list.id, name: "AA batteries", store_type: "HARDWARE", reasons: ["EMERGENCY_BUILD"], target_qty: 1, unit: "pack" });
-  await repo.addGroceryItem({ list_id: list.id, name: "Bottled water (4 L)", reasons: ["EMERGENCY_BUILD"], aisle: "Pantry", target_qty: 2 });
 }
