@@ -25,7 +25,10 @@ if [ "${SUPABASE_LOCAL:-}" = "1" ]; then
 elif [ -z "${DATABASE_URL:-}" ]; then
   WORK="$(mktemp -d)"
   chmod 777 "$WORK"
-  as_pg "$PG_BIN/initdb" -D "$WORK/data" -U postgres --auth=trust >/dev/null
+  # UTF-8 with an English ICU collation, like a real Supabase database. A language collation
+  # orders text differently from byte order, so this proves HLC comparisons use COLLATE "C".
+  as_pg "$PG_BIN/initdb" -D "$WORK/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 \
+    --locale-provider=icu --icu-locale=en-US >/dev/null
   as_pg "$PG_BIN/pg_ctl" -D "$WORK/data" -o "-k $WORK -p 54329 -c listen_addresses=''" -l "$WORK/log" -w start >/dev/null
   cleanup() { as_pg "$PG_BIN/pg_ctl" -D "$WORK/data" -m fast stop >/dev/null 2>&1 || true; rm -rf "$WORK"; }
   DATABASE_URL="postgresql://postgres@/postgres?host=$WORK&port=54329"
@@ -46,4 +49,7 @@ fi
 
 echo "== Checks"
 "${PSQL[@]}" -f "$HERE/helpers.sql" >/dev/null
-"${PSQL[@]}" -o /dev/null -f "$HERE/rls_test.sql" 2>&1 | sed -e 's/^psql:[^:]*:[0-9]*: NOTICE:  /   /' -e 's/^NOTICE:  /   /'
+for t in "$HERE"/*_test.sql; do
+  echo "-- $(basename "$t")"
+  "${PSQL[@]}" -o /dev/null -f "$t" 2>&1 | sed -e 's/^psql:[^:]*:[0-9]*: NOTICE:  /   /' -e 's/^NOTICE:  /   /'
+done
