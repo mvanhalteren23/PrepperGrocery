@@ -3,6 +3,7 @@ import { ScrollView } from "react-native";
 import { Body, Button, ErrorText, Screen, Title } from "@/components/ui";
 import { signOut } from "@/lib/auth";
 import { useDataError, useSyncStatus } from "@/lib/data/DataProvider";
+import { DEV_DATA } from "@/lib/devMode";
 import { deviceId, localSchemaVersion } from "@/lib/localDb";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -32,7 +33,7 @@ export default function SettingsScreen() {
         <Body>Household: {household?.name}</Body>
         <Body muted>Signed in as {session?.user.email}</Body>
 
-        {household?.role === "OWNER" ? (
+        {DEV_DATA ? null : household?.role === "OWNER" ? (
           <>
             <Button label="Create invite code" onPress={createInvite} busy={busy} />
             {code ? <Body>Invite code (valid 7 days, single use): {code}</Body> : null}
@@ -57,6 +58,8 @@ export default function SettingsScreen() {
             {status.lastError && status.state === "error" ? <Body muted>{status.lastError}</Body> : null}
             <Button label="Sync now" variant="secondary" onPress={syncNow} busy={status.state === "syncing"} />
           </>
+        ) : DEV_DATA ? (
+          <Body muted>Development mode: sample data in memory only. Nothing is saved or synced.</Body>
         ) : (
           <Body muted>Opening local data…</Body>
         )}
@@ -64,7 +67,7 @@ export default function SettingsScreen() {
         <Body muted>
           Device {deviceId()} · local schema v{localSchemaVersion()}
         </Body>
-        <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />
+        {DEV_DATA ? null : <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />}
       </Screen>
     </ScrollView>
   );

@@ -29,7 +29,7 @@ import {
   type StoreAisle,
   type Zone,
 } from "@pantry/contracts";
-import { decodeHlc, planFifoTake, planGroceryAdd, type GroceryCandidate } from "@pantry/core";
+import { decodeHlc, planFifoTake, planGroceryAdd, unionReasons, type GroceryCandidate } from "@pantry/core";
 import type { SyncEngine } from "./engine";
 import type { LocalRow, SyncTransport } from "./types";
 
@@ -293,7 +293,8 @@ export class EngineRepository implements PantryRepository {
 
   async addGroceryItem(input: NewGroceryItem): Promise<AddGroceryResult> {
     const id = this.newId();
-    const reasons = input.reasons?.length ? input.reasons : (["MANUAL"] as GroceryReason[]);
+    // Same stable order the merge uses, so every device stores identical arrays.
+    const reasons = unionReasons([], input.reasons?.length ? input.reasons : ["MANUAL"]);
     const target_qty = input.target_qty ?? 1;
     const existing = (await this.engine.listVisible("grocery_list_items")).map(
       (r): GroceryCandidate => ({

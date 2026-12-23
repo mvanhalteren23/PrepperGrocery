@@ -1,6 +1,12 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { DEV_HOUSEHOLD_ID, DEV_USER_ID } from "@pantry/sync";
+import { DEV_DATA } from "./devMode";
 import { supabase } from "./supabase";
+
+/** Development mode: a fixed signed-in user and household (see devMode.ts). */
+const DEV_SESSION = { user: { id: DEV_USER_ID, email: "dev@pantry.local" } } as unknown as Session;
+const DEV_HOUSEHOLD: Household = { id: DEV_HOUSEHOLD_ID, name: "Dev household", role: "OWNER" };
 
 export interface Household {
   id: string;
@@ -23,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshHousehold = useCallback(async () => {
+    if (DEV_DATA) return;
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) {
       setHousehold(null);
@@ -42,6 +49,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (DEV_DATA) {
+      setSession(DEV_SESSION);
+      setHousehold(DEV_HOUSEHOLD);
+      setLoading(false);
+      return;
+    }
     let active = true;
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;

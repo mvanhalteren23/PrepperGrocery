@@ -4,8 +4,11 @@ import "expo-sqlite/localStorage/install";
 import { AppState } from "react-native";
 import { createClient } from "@supabase/supabase-js";
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+import { DEV_DATA } from "./devMode";
+
+// In development mode the client is never called, so placeholders are fine.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? (DEV_DATA ? "http://localhost:54321" : undefined);
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? (DEV_DATA ? "dev-mode" : undefined);
 
 if (!url || !key) {
   throw new Error(
