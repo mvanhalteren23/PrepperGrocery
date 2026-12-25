@@ -43,6 +43,11 @@ Format:
   - The limit of 60 writes an hour counts **items**, not calls. A row that merges or is refused is handled by the same sync rules.
   - A token stops working when it is revoked, or when its owner leaves the household; a viewer's token can't add.
 - Spec sections affected: 3.5, 6
+## 2026-12-24 — Installable Android builds
+- Decision: GitHub Actions builds two APKs (workflow "Android APK"): the real app, and **Pantry (sample)** with its own app id, which needs no sign-in and saves nothing. Each is started on an Android 14 emulator and the build fails if it crashes or never shows its first screen. APKs are kept as workflow artifacts for 30 days.
+- They are signed with the standard React Native debug key, so new builds install over old ones. That key is public, so a private key is needed before the app is shared outside the household or goes on the Play Store.
+- Why: free, and doesn't need an Expo account or a computer set up for Android.
+- Spec sections affected: 10
 - Decided by: Claude, for Matt to confirm
 
 ## 2026-12-23 — Hosted Supabase project
