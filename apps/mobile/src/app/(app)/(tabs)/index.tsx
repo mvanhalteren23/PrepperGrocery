@@ -5,11 +5,12 @@
  * - grouped by store type and the store's aisle order — issue #11
  * - put-away after an item is ticked off (check-in)   — issue #13
  * - due staples added when the list opens            — issue #12
+ * - "Added by Claude · Undo" and sharing the list       — SPEC 3.5
  * - readiness line, snoozed items and the separate kit-build list (SPEC 3.0, 3.4.0)
  */
 import type { DateType, GroceryItemView, HouseholdRepository, Lot } from "@pantry/contracts";
-import { STORE_TYPE_LABEL, dateLabel, defaultDateFor, groupGroceryItems, isSnoozed, readinessHeadline, stockBannerText, todayIn, useFirstList, type StockMatch } from "@pantry/core";
-import { addDueStaples, addToList, confirmPurchase, loadEmergency, moveStock, putAway, putAwayDefaults, undoPurchase } from "@pantry/sync";
+import { STORE_TYPE_LABEL, assistantBatches, dateLabel, defaultDateFor, exportGroceryList, groupGroceryItems, isSnoozed, readinessHeadline, stockBannerText, todayIn, useFirstList, type AssistantBatch, type ListFormat, type StockMatch } from "@pantry/core";
+import { addDueStaples, addToList, confirmPurchase, keepAssistantBatch, loadEmergency, moveStock, putAway, putAwayDefaults, undoAssistantBatch, undoPurchase } from "@pantry/sync";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -37,6 +38,7 @@ import {
   useTokens,
 } from "@/components/ui";
 import { useAction, useRepoQuery } from "@/lib/data/hooks";
+import { shareCsv, shareText } from "@/lib/share";
 
 async function loadHome(repo: HouseholdRepository, today: string) {
   const [e, stores] = await Promise.all([loadEmergency(repo, today), repo.listStores()]);
@@ -57,12 +59,14 @@ export default function GroceryListScreen() {
   const [showSnoozed, setShowSnoozed] = useState(false);
   const [which, setWhich] = useState<"MAIN" | "BUILD">("MAIN");
   const [message, setMessage] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const staplesChecked = useRef<string | null>(null);
 
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={{ marginRight: 8 }}>
+        <View style={{ marginRight: 8, flexDirection: "row" }}>
+          <Button compact variant="ghost" icon="share-social-outline" label="Share" onPress={() => setSharing(true)} />
           <Button compact variant="ghost" icon="repeat" label="Staples" onPress={() => router.push("/staples")} />
         </View>
       ),
@@ -87,6 +91,7 @@ export default function GroceryListScreen() {
   const snoozed = useMemo(() => items.filter((i) => !i.is_checked && isSnoozed(i, today)), [items, today]);
   const done = useMemo(() => items.filter((i) => i.is_checked), [items]);
   const groups = useMemo(() => groupGroceryItems(open, activeStore ? data?.aisles[activeStore.id] : []), [open, activeStore, data]);
+  const batches = useMemo(() => (onBuildList ? [] : assistantBatches(items)), [items, onBuildList]);
   const useFirst = useMemo(() => (data ? useFirstList({ lots: data.lots, zones: data.zones, items: data.catalog, today }) : []), [data, today]);
 
   if (!data) return <Screen>{error ? <ErrorText message={error} /> : <Body muted>Loading…</Body>}</Screen>;
@@ -136,7 +141,10 @@ export default function GroceryListScreen() {
       </View>
 
       {notice ? <DuplicateNotice notice={notice} zones={data.zones} onDone={() => setNotice(null)} /> : null}
-      {message ? <Banner icon="shield-checkmark" actions={<Button compact variant="ghost" label="OK" onPress={() => setMessage(null)} />}>{message}</Banner> : null}
+      {batches.map((b) => (
+        <AssistantBanner key={b.batch_id} batch={b} onStayed={setMessage} />
+      ))}
+      {message ? <Banner icon="checkmark-circle" actions={<Button compact variant="ghost" label="OK" onPress={() => setMessage(null)} />}>{message}</Banner> : null}
       <ErrorText message={action.error} />
 
       {stores.length > 1 ? (
@@ -187,7 +195,7 @@ export default function GroceryListScreen() {
                         Back on {formatDate(item.snoozed_until!.slice(0, 10), today)}
                       </Body>
                     </View>
-                    <Button compact variant="ghost" label="Bring back" onPress={() => void action.run((repo) => repo.updateGroceryItem(item.id, { snoozed_until: null }))} />
+                    <Button compact variant="ghost" label="Bring back" hint={item.name} onPress={() => void action.run((repo) => repo.updateGroceryItem(item.id, { snoozed_until: null }))} />
                   </Row>
                 </View>
               ))}
@@ -222,7 +230,66 @@ export default function GroceryListScreen() {
       ) : null}
 
       {checkingIn ? <CheckInSheet item={checkingIn} onClose={() => setCheckingIn(null)} /> : null}
+      <ShareSheet
+        visible={sharing}
+        onClose={() => setSharing(false)}
+        empty={open.length === 0}
+        write={(format) => exportGroceryList(open, { title: onBuildList ? data.emergency.buildList!.name : "Groceries", format, aisles: activeStore ? data.aisles[activeStore.id] : [] })}
+      />
     </Screen>
+  );
+}
+
+/** What a connection added in one go, with one tap to take it all back (SPEC 3.5). */
+function AssistantBanner({ batch, onStayed }: { batch: AssistantBatch; onStayed: (message: string) => void }) {
+  const action = useAction();
+  const n = batch.names.length;
+  const shown = batch.names.slice(0, 3).join(", ");
+  const undo = () =>
+    action
+      .run((repo) => undoAssistantBatch(repo, batch.batch_id))
+      .then((r) => r?.stayed && onStayed(`${r.stayed === 1 ? "One item stays" : `${r.stayed} items stay`} because someone here added ${r.stayed === 1 ? "it" : "them"} too.`));
+  return (
+    <Banner
+      icon="sparkles"
+      actions={
+        <>
+          <Button compact variant="secondary" label="Undo" icon="arrow-undo" busy={action.busy} onPress={() => void undo()} />
+          <Button compact variant="ghost" label="Keep" disabled={action.busy} onPress={() => void action.run((repo) => keepAssistantBatch(repo, batch.batch_id))} />
+        </>
+      }
+    >
+      Added by {batch.label}
+      {batch.note ? ` for “${batch.note}”` : ""}: {shown}
+      {n > 3 ? ` and ${n - 3} more` : ""}
+      {action.error ? `\n${action.error}` : ""}
+    </Banner>
+  );
+}
+
+const SHARE_AS: { format: ListFormat; label: string; icon: "chatbubble-outline" | "checkbox-outline" | "grid-outline" }[] = [
+  { format: "TEXT", label: "Text message", icon: "chatbubble-outline" },
+  { format: "MARKDOWN", label: "Checklist for a notes app (Markdown)", icon: "checkbox-outline" },
+  { format: "CSV", label: "Spreadsheet (CSV)", icon: "grid-outline" },
+];
+
+function ShareSheet({ visible, onClose, empty, write }: { visible: boolean; onClose: () => void; empty: boolean; write: (f: ListFormat) => string }) {
+  const [error, setError] = useState<string | null>(null);
+  const send = async (format: ListFormat) => {
+    setError(null);
+    try {
+      if (format === "CSV") await shareCsv(`grocery-list-${todayIn()}.csv`, write(format));
+      else await shareText(write(format));
+      onClose();
+    } catch {
+      setError("The list couldn't be shared. Try again.");
+    }
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Share the list">
+      {empty ? <Body muted>There&apos;s nothing left to buy.</Body> : SHARE_AS.map((s) => <Button key={s.format} variant="secondary" icon={s.icon} label={s.label} onPress={() => void send(s.format)} />)}
+      <ErrorText message={error} />
+    </Sheet>
   );
 }
 
@@ -355,7 +422,7 @@ function UseFirstCard({ entries }: { entries: ReturnType<typeof useFirstList> })
                 <Text style={{ fontSize: 14, color: e.status === "EXPIRED" ? t.danger : e.status === "PAST_BEST_BEFORE" ? t.warn : t.muted }}>{dateLabel(e)}</Text>
               </View>
               {e.status === "EXPIRED" ? <Badge label="Replace" tone="danger" /> : null}
-              <Button compact variant="secondary" label="Used 1" onPress={() => void action.run((repo) => repo.recordEvent({ event_type: "CONSUME", lot_id: e.lot_id, delta_qty: -Math.min(1, e.qty_packages) }))} />
+              <Button compact variant="secondary" label="Used 1" hint={e.item_name} onPress={() => void action.run((repo) => repo.recordEvent({ event_type: "CONSUME", lot_id: e.lot_id, delta_qty: -Math.min(1, e.qty_packages) }))} />
             </Row>
           </View>
         ))}

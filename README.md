@@ -49,3 +49,13 @@ supabase secrets set ANTHROPIC_API_KEY=...        # receipts only; costs money, 
 supabase secrets set OFF_CONTACT=you@example.com  # optional: contact shown to Open Food Facts
 ```
 Product data comes from [Open Food Facts](https://world.openfoodfacts.org) under the Open Database License.
+
+## Connecting Claude (MCP)
+
+`supabase/functions/mcp` lets Claude read the pantry and add to the grocery list (SPEC 3.5). In the app: Settings → Connect Claude → make a token, then on a computer:
+
+```bash
+claude mcp add --scope user --transport http pantry https://<project-ref>.supabase.co/functions/v1/mcp --header "Authorization: Bearer <token>"
+```
+
+Deploy the function with JWT verification off (`supabase/config.toml`): callers have a Pantry token, which the database checks.

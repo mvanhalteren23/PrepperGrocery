@@ -1,6 +1,6 @@
 /** Edit a grocery list item: name, amount, where to find it, and whether it repeats (issues #11, #12). */
 import type { GroceryItemView, HouseholdRepository, StoreType } from "@pantry/contracts";
-import { FOOD_SUGGESTIONS, STORE_TYPE_LABEL, STORE_TYPE_ORDER, foodSuggestionByName, gapKeyOf, todayIn, type ChecklistEntry } from "@pantry/core";
+import { FOOD_SUGGESTIONS, STORE_TYPE_LABEL, STORE_TYPE_ORDER, foodSuggestionByName, gapKeyOf, parseAssistantNote, todayIn, type ChecklistEntry } from "@pantry/core";
 import { confirmEntry, findCatalogItemByName, loadEmergency, setEntryNeeded, snoozeListItem, swapFood } from "@pantry/sync";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -40,6 +40,7 @@ export default function EditGroceryItem() {
 
 function Editor({ item, staple, catalogItem, aisles, emergency }: { item: GroceryItemView; staple: Awaited<ReturnType<typeof loadItem>>["staple"]; catalogItem: Awaited<ReturnType<typeof loadItem>>["catalogItem"]; aisles: string[]; emergency: Awaited<ReturnType<typeof loadItem>>["emergency"] }) {
   const action = useAction();
+  const by = parseAssistantNote(item.source_note);
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(item.target_qty);
   const [unit, setUnit] = useState(item.unit ?? "");
@@ -76,6 +77,12 @@ function Editor({ item, staple, catalogItem, aisles, emergency }: { item: Grocer
   return (
     <Screen>
       <ReasonBadges reasons={item.reasons} />
+      {by ? (
+        <Body small muted>
+          Added by {by.label}
+          {by.note ? `: ${by.note}` : ""}
+        </Body>
+      ) : null}
       {emergency ? <EmergencyOptions item={item} {...emergency} /> : null}
       <Field label="Name" value={name} onChangeText={setName} maxLength={200} />
       <SectionTitle>Amount</SectionTitle>

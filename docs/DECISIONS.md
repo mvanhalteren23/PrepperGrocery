@@ -14,6 +14,15 @@ Format:
 
 ---
 
+## 2026-12-24 — Phase 5 screens
+- Decision:
+  - **Undo/Keep banner** on the list for each batch an assistant added. The item screen shows who added it and why.
+  - **Connect Claude** (Settings): name, three permissions, token shown once. Making and turning off tokens needs a connection.
+  - **Sharing:** the list goes out as text, a Markdown checklist or CSV; the inventory as CSV. Cells that look like formulas are defused, since names can come from scans or an assistant.
+  - **Accessibility pass:** every screen was checked with axe (WCAG 2.2 AA) in light and dark. Green and grey text were darkened to meet contrast, "Use 1" in a zone is now reachable with a screen reader, and repeated buttons say which item they act on. TalkBack on a real phone is still to do.
+- Spec sections affected: 3.5, 9 (phase 5)
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-24 — MCP server
 - Decision:
   - Tool names use underscores (`inventory_search`, not `inventory.search`), because Claude's tool names can't contain dots.

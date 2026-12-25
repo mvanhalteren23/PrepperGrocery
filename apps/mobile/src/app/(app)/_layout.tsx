@@ -29,6 +29,7 @@ export default function AppLayout() {
         <Stack.Screen name="emergency-setup" options={{ title: "Emergency setup" }} />
         <Stack.Screen name="scan" options={{ title: "Scan items" }} />
         <Stack.Screen name="receipt" options={{ title: "Read a receipt" }} />
+        <Stack.Screen name="connections" options={{ title: "Connect Claude" }} />
         <Stack.Screen name="checklist" options={{ title: "Emergency checklist" }} />
       </Stack>
     </DataProvider>
