@@ -31,8 +31,8 @@ export function useTokens() {
     sunken: dark ? "#121916" : "#eceee8",
     text: dark ? "#eef2ef" : "#16201b",
     muted: dark ? "#9aa8a0" : "#5b6b62",
-    faint: dark ? "#6d7b73" : "#8a978f",
-    accent: dark ? "#5fb98f" : "#2f7d5b",
+    faint: dark ? "#86958d" : "#637169",
+    accent: dark ? "#5fb98f" : "#28704f",
     accentSoft: dark ? "#1d3a2d" : "#e2f1e8",
     onAccent: dark ? "#0b1a12" : "#ffffff",
     warn: dark ? "#e3b25b" : "#8a5a00",
@@ -101,8 +101,11 @@ export function Button({
   variant = "primary",
   icon,
   compact,
+  hint,
 }: {
   label: string;
+  /** Read after the label when the same button repeats down a list, e.g. "Use 1, Milk". */
+  hint?: string;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
@@ -118,7 +121,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={hint ? `${label}, ${hint}` : label}
       accessibilityState={{ busy: !!busy, disabled: !!off }}
       disabled={off}
       onPress={onPress}
@@ -312,7 +315,8 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheetBackdrop}>
-        <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        {/* A shortcut for sighted touch users; screen readers get the Close button and the back gesture. */}
+        <Pressable accessible={false} focusable={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: t.bg }]}>
           <View style={styles.sheetHeader}>
             <Text accessibilityRole="header" style={[styles.sheetTitle, { color: t.text }]}>

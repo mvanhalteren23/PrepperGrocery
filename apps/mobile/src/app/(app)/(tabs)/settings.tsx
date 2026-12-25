@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { ReminderSettings } from "@/components/ReminderSettings";
@@ -45,6 +46,10 @@ export default function SettingsScreen() {
         <ErrorText message={error} />
 
         <ReminderSettings />
+
+        <Title>Claude</Title>
+        <Body muted>Ask Claude what&apos;s at home, or have it add a recipe to the list.</Body>
+        <Button label="Connect Claude" icon="link-outline" variant="secondary" onPress={() => router.push("/connections")} />
 
         <Title>Sync</Title>
         <ErrorText message={dataError} />

@@ -7,7 +7,7 @@ import { defaultDateFor, todayIn } from "@pantry/core";
 import { findCatalogItemByName, moveStock } from "@pantry/sync";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { CATEGORY_OPTIONS, DateBadge, DateField, TIER_LABEL, ZonePicker } from "@/components/pantry";
 import { Body, Button, Card, Chips, Divider, EmptyState, ErrorText, Field, IconButton, Row, Screen, SectionTitle, Sheet, Stepper, fmtQty, useTokens } from "@/components/ui";
 import { useAction, useRepoQuery } from "@/lib/data/hooks";
@@ -52,13 +52,16 @@ export default function ZoneScreen() {
           {data.lots.map(({ lot, item }, i) => (
             <View key={lot.id}>
               {i > 0 ? <Divider /> : null}
-              <Row onPress={() => setSelected({ lot, item })} label={`${item.name}, ${fmtQty(lot.qty_packages)}`} style={{ paddingHorizontal: 16 }}>
-                <View style={{ flex: 1, gap: 4 }}>
+              <Row style={{ paddingHorizontal: 16 }}>
+                {/* "Use 1" sits beside the row's button, not inside it, or a screen reader couldn't reach it. */}
+                <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, ${fmtQty(lot.qty_packages)}`} onPress={() => setSelected({ lot, item })} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+                  <View style={{ flex: 1, gap: 4 }}>
                   <Text style={{ fontSize: 17, color: t.text }}>{item.name}</Text>
                   <DateBadge date_value={lot.date_value} date_type={lot.date_type} today={today} />
-                </View>
+                  </View>
                 <Text style={{ fontSize: 18, fontWeight: "600", color: t.text, minWidth: 32, textAlign: "right" }}>{fmtQty(lot.qty_packages)}</Text>
-                <Button compact variant="secondary" label="Use 1" onPress={() => void action.run((repo) => repo.recordEvent({ event_type: "CONSUME", lot_id: lot.id, delta_qty: -Math.min(1, lot.qty_packages) }))} />
+                </Pressable>
+                <Button compact variant="secondary" label="Use 1" hint={item.name} onPress={() => void action.run((repo) => repo.recordEvent({ event_type: "CONSUME", lot_id: lot.id, delta_qty: -Math.min(1, lot.qty_packages) }))} />
               </Row>
             </View>
           ))}

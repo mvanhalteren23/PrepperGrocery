@@ -4,7 +4,7 @@
  * screen in a realistic state without signing in.
  */
 import type { PantryRepository } from "@pantry/contracts";
-import { HlcClock, addDays } from "@pantry/core";
+import { HlcClock, addDays, assistantNote } from "@pantry/core";
 import { SyncEngine } from "./engine";
 import { MemoryStore } from "./memoryStore";
 import { EngineRepository, offlineTransport } from "./repository";
@@ -82,4 +82,8 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
   await repo.addGroceryItem({ list_id: list.id, name: "Bananas", aisle: "Produce" });
   await repo.addGroceryItem({ list_id: list.id, name: "Bread", aisle: "Bakery" });
   await repo.addGroceryItem({ list_id: list.id, name: "Cheddar", aisle: "Dairy" });
+
+  // What Claude would add through a connection (SPEC 3.5).
+  const fromClaude = { list_id: list.id, reasons: ["API" as const], batch_id: "00000000-0000-4000-8000-00000000d0e2", source_note: assistantNote("Claude", "Chili on Saturday") };
+  for (const name of ["Chili powder", "Tomato paste", "Ground beef"]) await repo.addGroceryItem({ ...fromClaude, name });
 }

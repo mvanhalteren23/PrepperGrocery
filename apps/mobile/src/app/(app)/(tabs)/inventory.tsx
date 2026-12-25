@@ -1,6 +1,6 @@
 /** Inventory: storage zones with what's in them (SPEC 3.0, 3.1; issue #14). */
 import type { PantryRepository } from "@pantry/contracts";
-import { daysBetween, todayIn } from "@pantry/core";
+import { daysBetween, exportInventory, todayIn } from "@pantry/core";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -8,7 +8,8 @@ import { Text, View } from "react-native";
 import { TIER_ICON, TIER_LABEL, formatDate } from "@/components/pantry";
 import { ZoneSheet } from "@/components/ZoneSheet";
 import { Body, Button, Card, Divider, EmptyState, ErrorText, Row, Screen, useTokens } from "@/components/ui";
-import { useRepoQuery } from "@/lib/data/hooks";
+import { useAction, useRepoQuery } from "@/lib/data/hooks";
+import { shareCsv } from "@/lib/share";
 
 async function loadZones(repo: PantryRepository) {
   const [zones, lots] = await Promise.all([repo.listZones(), repo.listLots()]);
@@ -24,6 +25,12 @@ export default function InventoryScreen() {
   const today = todayIn();
   const { data, error } = useRepoQuery(["zones", "lots"], loadZones);
   const [adding, setAdding] = useState(false);
+  const action = useAction();
+  const share = () =>
+    action.run(async (repo) => {
+      const [lots, zones, items] = await Promise.all([repo.listLots(), repo.listZones(), repo.listCatalogItems()]);
+      await shareCsv(`pantry-${today}.csv`, exportInventory({ lots, zones, items }));
+    });
 
   return (
     <Screen>
@@ -59,6 +66,8 @@ export default function InventoryScreen() {
       ) : null}
       {!data && !error ? <Body muted>Loading…</Body> : null}
       <Button label="Add a zone" icon="add" variant="secondary" onPress={() => setAdding(true)} />
+      {data?.some((z) => z.items > 0) ? <Button label="Export as a spreadsheet" icon="share-social-outline" variant="ghost" busy={action.busy} onPress={() => void share()} /> : null}
+      <ErrorText message={action.error} />
       <ZoneSheet visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
