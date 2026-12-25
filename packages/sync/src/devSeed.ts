@@ -85,5 +85,5 @@ export async function seedDevHousehold(repo: PantryRepository, today: string): P
 
   // What Claude would add through a connection (SPEC 3.5).
   const fromClaude = { list_id: list.id, reasons: ["API" as const], batch_id: "00000000-0000-4000-8000-00000000d0e2", source_note: assistantNote("Claude", "Chili on Saturday") };
-  for (const name of ["Chili powder", "Kidney beans", "Ground beef"]) await repo.addGroceryItem({ ...fromClaude, name });
+  for (const name of ["Chili powder", "Tomato paste", "Ground beef"]) await repo.addGroceryItem({ ...fromClaude, name });
 }

@@ -38,7 +38,7 @@ describe("development seed (#10)", () => {
     expect(due.map((d) => d.why).sort()).toEqual(["BELOW_PAR", "INTERVAL"]);
 
     const groceries = await repo.listGroceryItems(list.id);
-    expect(groceries.map((g) => g.name).sort()).toEqual(["Bananas", "Bread", "Cheddar", "Chili powder", "Ground beef", "Kidney beans"]);
+    expect(groceries.map((g) => g.name).sort()).toEqual(["Bananas", "Bread", "Cheddar", "Chili powder", "Ground beef", "Tomato paste"]);
     expect((await repo.getEmergencyProfile()).onboarded_on).toBeNull(); // emergency setup is still to do
   });
 });
