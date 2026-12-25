@@ -1,0 +1,93 @@
+# Installable Android builds, each started once on an emulator (SPEC 10.1).
+# Run by hand from the Actions tab; also runs on pull requests that change native parts.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/android-apk.yml
+      - scripts/android-smoke.sh
+      - apps/mobile/app.json
+      - apps/mobile/app.config.ts
+      - apps/mobile/package.json
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Signs in and syncs with the hosted project. The key is the publishable one, made to be public.
+          - variant: real
+            app_id: ca.mvanhalteren.pantry
+            expect: Continue with Google
+          # Sample household in memory: no sign-in, nothing saved.
+          - variant: sample
+            app_id: ca.mvanhalteren.pantry.sample
+            expect: Bananas
+            dev_data: memory
+    env:
+      CI: "1"
+      APP_VARIANT: ${{ matrix.variant }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_PUBLIC_DEV_DATA: ${{ matrix.dev_data }}
+      EXPO_PUBLIC_SUPABASE_URL: https://mubasyhvvaadebxispqu.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Z5YKoBzXVy4Zxulbe4WJ1w_7jPrggM0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build (phone)
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/pantry-${{ matrix.variant }}-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pantry-${{ matrix.variant }}
+          path: ${{ runner.temp }}/apk/*.apk
+          retention-days: 30
+      - name: Build (emulator)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/android-smoke.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk ${{ matrix.app_id }} "${{ matrix.expect }}" "$RUNNER_TEMP/smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.variant }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 7
