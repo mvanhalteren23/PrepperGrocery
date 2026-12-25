@@ -14,6 +14,15 @@ Format:
 
 ---
 
+## 2026-12-24 — Access tokens for the Claude connection
+- Decision:
+  - The phone makes the token and sends **only its SHA-256**, so the token itself never reaches the server's database. It is shown once.
+  - A token has no signed-in user, so the `mcp` function runs as the service role but may call only three database functions (`mcp_authenticate`, `mcp_read`, `mcp_add_items`). Each checks the token, its scope and the owner's current membership, and can touch only that household. **The one write allowed is adding a grocery row**, passed through `sync_push` so merging matches the phones. This is a deliberate exception to "functions use the caller's JWT" (SPEC 6).
+  - The limit of 60 writes an hour counts **items**, not calls. A row that merges or is refused is handled by the same sync rules.
+  - A token stops working when it is revoked, or when its owner leaves the household; a viewer's token can't add.
+- Spec sections affected: 3.5, 6
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-23 — Hosted Supabase project
 - Decision: the hosted project is `preppergrocery` (ref `mubasyhvvaadebxispqu`) in Matt's personal Supabase org, free plan, US West (Oregon), Postgres 17. All migrations were loaded from the repo at a pinned commit and checked by SHA-256. A hardening migration follows Supabase's security advisor: no TRUNCATE for signed-in users, no privileged functions for signed-out visitors, pinned search paths.
 - Why: Matt chose Oregon for speed and paused `room-1046` to stay within the free plan's two active projects. A free project can be paused after about a week without activity.

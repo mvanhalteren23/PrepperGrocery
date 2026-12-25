@@ -453,6 +453,25 @@ var ParseReceiptRequest = z10.object({
 var CaptureErrorCode = z10.enum(["BAD_REQUEST", "SIGNED_OUT", "NOT_ALLOWED", "DAILY_LIMIT", "MONTHLY_CAP", "NOT_SET_UP", "BUSY", "UNREADABLE", "FAILED"]);
 var CaptureErrorBody = z10.object({ error: CaptureErrorCode });
 
+// packages/contracts/src/tokens.ts
+import { z as z11 } from "npm:zod@4.6.7";
+var TokenScope = z11.enum(["inventory:read", "grocery:write", "emergency:read"]);
+var TokenLabel = z11.string().trim().min(1).max(40).regex(/^\P{Cc}+$/u);
+var ApiToken = z11.object({
+  id: z11.uuid(),
+  label: z11.string(),
+  scopes: z11.array(TokenScope),
+  last_used_at: z11.string().nullable(),
+  created_at: z11.string()
+});
+var TokenHolder = z11.object({
+  household_id: z11.uuid(),
+  user_id: z11.uuid(),
+  label: z11.string(),
+  scopes: z11.array(TokenScope),
+  timezone: z11.string()
+});
+
 // packages/core/src/emergencyFood.ts
 var FOOD_SUGGESTIONS = [
   { slug: "beans", name: "Canned beans (540 mL)", category: "canned", kcal: 450, est_cost_cents: 180, weight: 1 },

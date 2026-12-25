@@ -58,7 +58,7 @@ export interface NewGroceryItem {
 }
 
 export type GroceryItemPatch = Partial<
-  Pick<GroceryItemView, "name" | "target_qty" | "unit" | "is_checked" | "store_type" | "aisle" | "snoozed_until" | "catalog_item_id" | "source_note">
+  Pick<GroceryItemView, "name" | "target_qty" | "unit" | "is_checked" | "store_type" | "aisle" | "snoozed_until" | "catalog_item_id" | "source_note" | "reasons">
 >;
 
 export interface AddGroceryResult {
