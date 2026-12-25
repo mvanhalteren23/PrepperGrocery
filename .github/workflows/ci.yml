@@ -32,7 +32,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Typecheck Edge Functions
-        run: for f in lookup-barcode parse-receipt; do (cd supabase/functions/$f && deno check --no-lock index.ts); done
+        run: for f in lookup-barcode parse-receipt mcp; do (cd supabase/functions/$f && deno check --no-lock index.ts); done
 
   database:
     name: Migrations, RLS, sync + convergence (Postgres 16)

@@ -23,3 +23,4 @@ export * from "./kitList";
 export * from "./barcode";
 export * from "./product";
 export * from "./receipt";
+export * from "./assistant";

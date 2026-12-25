@@ -5,7 +5,23 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
-  "dependencies": { "@pantry/contracts": "workspace:*", "@pantry/core": "workspace:*" },
-  "devDependencies": { "@types/node": "^22.0.0", "typescript": "~5.9.0", "vitest": "^4.0.0" }
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "@pantry/contracts": "workspace:*",
+    "@pantry/core": "workspace:*",
+    "@pantry/sync": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "~5.9.0",
+    "vitest": "^4.0.0"
+  }
 }
