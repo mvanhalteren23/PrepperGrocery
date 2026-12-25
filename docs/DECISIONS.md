@@ -14,6 +14,19 @@ Format:
 
 ---
 
+## 2026-12-24 — MCP server
+- Decision:
+  - Tool names use underscores (`inventory_search`, not `inventory.search`), because Claude's tool names can't contain dots.
+  - Built on the official MCP SDK v2. It serves the 2026-07-28 protocol and older clients from the same address, with no sessions.
+  - Each call loads the household into the phones' own engine and uses the same rules, so readiness, dates and stock warnings always match the app.
+  - An item **already on the list is left alone** (the app would raise its quantity), so undoing a call never changes a row someone else made. If a person asks for an assistant's item themselves, undo leaves it and only drops the assistant's tag.
+  - The undo prompt stays until someone taps Undo or Keep, on every phone. The connection's name and note are stored in `source_note` as `api:<name>` / `api-kept:<name>`.
+  - `grocery_add_items` reports stock at home even without `inventory:read`, since SPEC 3.0 needs the warning.
+  - The bundle is separate from the other functions, so barcode lookups don't load the SDK.
+- Known limit: Claude Code accepts a token header. On claude.ai, header tokens for custom connectors are a limited beta; without that, OAuth sign-in would be needed (backlog).
+- Spec sections affected: 3.5, 5
+- Decided by: Claude, for Matt to confirm
+
 ## 2026-12-24 — Access tokens for the Claude connection
 - Decision:
   - The phone makes the token and sends **only its SHA-256**, so the token itself never reaches the server's database. It is shown once.

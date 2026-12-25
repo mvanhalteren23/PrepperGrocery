@@ -56,3 +56,6 @@ done
 
 echo "== Two-device convergence (packages/sync, against this database)"
 DATABASE_URL="$DATABASE_URL" pnpm --dir "$ROOT" --filter @pantry/sync exec vitest run --reporter=dot 2>&1 | tail -60
+
+echo "== MCP server (packages/server, against this database)"
+DATABASE_URL="$DATABASE_URL" pnpm --dir "$ROOT" --filter @pantry/server exec vitest run --reporter=dot src/mcp.db.test.ts 2>&1 | tail -40

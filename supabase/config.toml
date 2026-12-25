@@ -1,0 +1,3 @@
+# Project-level Edge Function settings. Everything else is set on the hosted project.
+[functions.mcp]
+verify_jwt = false # callers use a Pantry access token, checked in the database
